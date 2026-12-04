@@ -8,6 +8,7 @@ import CaseStudiesPage from './pages/CaseStudiesPage.jsx'
 import PricingPage from './pages/PricingPage.jsx'
 import HomePage from './pages/HomePage.jsx'
 import ComputerVisionTestPage from './pages/ComputerVisionTestPage.jsx'
+import RobotTrainingTestPage from './pages/RobotTrainingTestPage.jsx'
 
 import SiteHeader, {
   SHOW_NAV_PRICING_LINK,
@@ -307,6 +308,9 @@ function signInFailureMessage(apiError, { showDemoShortcutsHint }) {
 
 
 function App() {
+  const isRobotTrainingTestPage =
+    typeof window !== 'undefined' &&
+    /^\/robot-training-test\/?$/.test(window.location.pathname)
   const isPricingPage =
     typeof window !== 'undefined' &&
     /\/pricing\/?$/.test(window.location.pathname)
@@ -507,10 +511,11 @@ function App() {
       path === '/onboarding' ||
       path === '/onboarding/' ||
       path === '/test' ||
-      path === '/test/'
+      path === '/test/' ||
+      isRobotTrainingTestPage
     ) return
     window.location.replace('/onboarding')
-  }, [currentUser])
+  }, [currentUser, isRobotTrainingTestPage])
 
   const signOut = () => {
     clearAuth()
@@ -982,6 +987,8 @@ function App() {
     ...(SHOW_NAV_PRICING_LINK ? [{ href: '/pricing', label: 'PRICING' }] : []),
     { href: '/#request-demo', label: 'CONTACT' },
   ]
+
+  if (isRobotTrainingTestPage) return <RobotTrainingTestPage />
 
   // HENRY Computer Vision Test Dashboard
   if (

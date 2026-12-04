@@ -1,0 +1,898 @@
+/* HENRY SnapShot robot training. All component selectors are scoped to this page. */
+.robot-training-test-view {
+  box-sizing: border-box;
+  min-height: 100vh;
+  min-height: 100svh;
+  padding: clamp(10px, 2.5vw, 32px);
+  color-scheme: light dark;
+  background: light-dark(#eaf0f2, #0b151c);
+}
+
+.robot-training-test-view > #henry-robot-training {
+  max-width: 1180px;
+  margin-inline: auto;
+}
+
+#henry-robot-training {
+  --rt-canvas: light-dark(#f2f6f7, #101d26);
+  --rt-surface: light-dark(#fff, #172833);
+  --rt-subtle: light-dark(#f5f9f9, #1b313c);
+  --rt-border: light-dark(#d4e0e3, #354b56);
+  --rt-rule: light-dark(#e4ecee, #2c424e);
+  --rt-ink: light-dark(#0e2a37, #eef5f6);
+  --rt-muted: light-dark(#4f6872, #adc2c9);
+  --rt-teal: light-dark(#08677b, #71d5e4);
+  --rt-teal-soft: light-dark(#e4f2f4, #21414b);
+  --rt-primary: light-dark(#086578, #72ced9);
+  --rt-on-primary: light-dark(#fff, #082a34);
+  --rt-danger: light-dark(#a03034, #ffa6a9);
+  --rt-danger-bg: light-dark(#fff5f4, #3e292e);
+  --rt-danger-line: light-dark(#eac7c6, #72474d);
+  --rt-warning: light-dark(#805018, #f5cc88);
+  --rt-mast: light-dark(#0b2839, #0b202e);
+  box-sizing: border-box;
+  width: 100%;
+  background: var(--rt-canvas);
+  color: var(--rt-ink);
+  color-scheme: light dark;
+  overflow-wrap: break-word;
+  border: 1px solid var(--rt-border);
+  border-radius: 12px;
+  overflow: clip;
+  font: 400 14px/1.45 Inter, "Segoe UI", system-ui, sans-serif;
+  text-align: left;
+}
+
+#henry-robot-training *, #henry-robot-training *::before, #henry-robot-training *::after {
+  box-sizing: border-box;
+}
+
+#henry-robot-training [hidden] {
+  display: none !important;
+}
+
+#henry-robot-training :is(h1,h2,h3,p,ol,figure) {
+  margin: 0;
+}
+
+#henry-robot-training h1 {
+  font: 650 34px/1.12 Inter,"Segoe UI",system-ui,sans-serif;
+  letter-spacing: -1.45px;
+  color: var(--rt-ink);
+}
+
+#henry-robot-training h2 {
+  font: 620 18px/1.23 Inter,"Segoe UI",system-ui,sans-serif;
+  letter-spacing: -.46px;
+  color: var(--rt-ink);
+}
+
+#henry-robot-training h3 {
+  font: 600 14px/1.34 Inter,"Segoe UI",system-ui,sans-serif;
+  letter-spacing: -.16px;
+  color: var(--rt-ink);
+}
+
+#henry-robot-training button, #henry-robot-training input, #henry-robot-training select {
+  font: inherit;
+}
+
+#henry-robot-training :is(button,a) {
+  touch-action: manipulation;
+}
+
+#henry-robot-training button {
+  cursor: pointer;
+}
+
+#henry-robot-training button:disabled {
+  cursor: default;
+}
+
+#henry-robot-training :is(button,a,input,select):focus-visible {
+  outline: 3px solid var(--rt-teal);
+  outline-offset: 3px;
+}
+
+#henry-robot-training .rt-icon {
+  width: 17px;
+  height: 17px;
+  min-width: 17px;
+  flex-shrink: 0;
+  vertical-align: middle;
+  stroke-width: 1.8;
+}
+
+#henry-robot-training :is(button,a) svg {
+  pointer-events: none;
+}
+
+#henry-robot-training .rt-mast {
+  min-height: 62px;
+  display: flex;
+  justify-content: flex-start;
+  align-items: center;
+  gap: 16px;
+  padding: 11px clamp(20px,3vw,32px);
+  background: var(--rt-mast);
+  color: #fff;
+  border-bottom: 3px solid #128a9a;
+}
+
+#henry-robot-training .rt-brand, #henry-robot-training .rt-title-actions, #henry-robot-training .rt-mode {
+  display: flex;
+  align-items: center;
+}
+
+#henry-robot-training .rt-brand {
+  gap: 15px;
+}
+
+#henry-robot-training .rt-logo {
+  display: block;
+  width: 100px;
+  height: auto;
+  filter: brightness(0) invert(1);
+}
+
+#henry-robot-training .rt-mast-rule {
+  height: 22px;
+  width: 1px;
+  background: #63838e;
+}
+
+#henry-robot-training .rt-product {
+  font-size: 18px;
+  font-weight: 560;
+  letter-spacing: -.6px;
+}
+
+#henry-robot-training .rt-body {
+  padding: 24px clamp(16px,2.8vw,29px) 27px;
+}
+
+#henry-robot-training .rt-title-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 14px;
+  margin-bottom: 20px;
+}
+
+#henry-robot-training .rt-title-actions {
+  gap: 13px;
+  flex-wrap: wrap;
+}
+
+#henry-robot-training .rt-mode {
+  gap: 5px;
+  font-size: 12px;
+  color: var(--rt-teal);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+#henry-robot-training .rt-mode svg {
+  width: 15px;
+  height: 15px;
+  min-width: 15px;
+}
+
+#henry-robot-training .rt-action {
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  gap: 7px;
+  min-height: 37px;
+  border: 1px solid var(--rt-border);
+  border-radius: 7px;
+  background: var(--rt-surface);
+  padding: 8px 13px;
+  color: var(--rt-ink);
+  font-size: 13px;
+  line-height: 1.2;
+  font-weight: 570;
+}
+
+#henry-robot-training .rt-action:hover:not(:disabled), #henry-robot-training .rt-icon-button:hover:not(:disabled) {
+  background: var(--rt-subtle);
+  border-color: var(--rt-muted);
+}
+
+#henry-robot-training .rt-primary {
+  background: var(--rt-primary);
+  color: var(--rt-on-primary);
+  border-color: var(--rt-primary);
+  min-height: 39px;
+}
+
+#henry-robot-training .rt-primary:hover:not(:disabled) {
+  background: color-mix(in srgb,var(--rt-primary) 90%,var(--rt-ink));
+  border-color: var(--rt-primary);
+}
+
+#henry-robot-training .rt-workspace {
+  display: grid;
+  grid-template-columns: minmax(0,.84fr) minmax(0,1.22fr);
+  gap: 15px;
+  align-items: stretch;
+}
+
+#henry-robot-training .rt-panel {
+  min-width: 0;
+  background: var(--rt-surface);
+  border: 1px solid var(--rt-border);
+  border-radius: 11px;
+  box-shadow: 0 2px 5px rgba(13,47,57,.045);
+}
+
+#henry-robot-training .rt-panel-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 47px;
+  padding: 15px 17px 12px;
+}
+
+#henry-robot-training .rt-identity {
+  display: flex;
+  align-items: center;
+  gap: 13px;
+  padding: 16px 17px 14px;
+  border-bottom: 1px solid var(--rt-rule);
+}
+
+#henry-robot-training .rt-identity img {
+  display: block;
+  width: 72px;
+  height: 58px;
+  object-fit: cover;
+  border-radius: 6px;
+}
+
+#henry-robot-training .rt-identity h2 {
+  font-size: 24px;
+  letter-spacing: -1px;
+  line-height: 1.15;
+}
+
+#henry-robot-training .rt-model {
+  display: block;
+  margin-top: 3px;
+  font-size: 11.5px;
+  font-weight: 570;
+  letter-spacing: .6px;
+  color: var(--rt-muted);
+}
+
+#henry-robot-training .rt-posture {
+  margin-left: auto;
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  white-space: nowrap;
+  padding: 3px 8px;
+  border-radius: 20px;
+  font-size: 11.5px;
+  font-weight: 550;
+  color: var(--rt-muted);
+  background: var(--rt-subtle);
+  border: 1px solid var(--rt-rule);
+}
+
+#henry-robot-training .rt-posture::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+#henry-robot-training .rt-posture[data-standing=true] {
+  color: var(--rt-teal);
+  background: var(--rt-teal-soft);
+}
+
+#henry-robot-training .rt-control-body {
+  padding: 15px 17px 13px;
+}
+
+#henry-robot-training .rt-control-body h3 {
+  margin-bottom: 10px;
+}
+
+#henry-robot-training .rt-command-grid {
+  display: grid;
+  grid-template-columns: repeat(2,minmax(0,1fr));
+  gap: 7px;
+}
+
+#henry-robot-training .rt-command {
+  width: 100%;
+  min-height: 36px;
+  padding: 7px 9px;
+  justify-content: flex-start;
+  gap: 9px;
+  text-align: left;
+  font-size: 12.5px;
+}
+
+#henry-robot-training .rt-command svg {
+  color: var(--rt-teal);
+}
+
+#henry-robot-training .rt-action:disabled, #henry-robot-training .rt-text-button:disabled {
+  color: var(--rt-muted);
+  background: var(--rt-subtle);
+  opacity: .68;
+}
+
+#henry-robot-training .rt-command:disabled svg {
+  color: var(--rt-muted);
+}
+
+#henry-robot-training .rt-capture {
+  background: var(--rt-teal-soft);
+  border-color: color-mix(in srgb, var(--rt-teal) 25%,var(--rt-border));
+  color: var(--rt-teal);
+}
+
+#henry-robot-training .rt-stop, #henry-robot-training .rt-stop svg {
+  color: var(--rt-danger);
+}
+
+#henry-robot-training .rt-stop {
+  background: var(--rt-danger-bg);
+  border-color: var(--rt-danger-line);
+}
+
+#henry-robot-training .rt-stop:hover:not(:disabled) {
+  background: var(--rt-danger-bg);
+  border-color: var(--rt-danger);
+}
+
+#henry-robot-training .rt-command-note {
+  font-size: 12px;
+  line-height: 1.4;
+  color: var(--rt-muted);
+  min-height: 17px;
+  margin-top: 10px;
+}
+
+#henry-robot-training .rt-camera, #henry-robot-training .rt-test-preview {
+  display: flex;
+  flex-direction: column;
+}
+
+#henry-robot-training .rt-camera .rt-panel-head, #henry-robot-training .rt-test-preview .rt-panel-head {
+  padding-top: 14px;
+}
+
+#henry-robot-training .rt-frame-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11.5px;
+  white-space: nowrap;
+  color: var(--rt-muted);
+}
+
+#henry-robot-training .rt-frame-label > span {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--rt-muted);
+}
+
+#henry-robot-training .rt-photo {
+  position: relative;
+  isolation: isolate;
+  flex: 1;
+  min-height: 185px;
+  margin: 0 11px;
+  overflow: hidden;
+  border-radius: 6px;
+  background: #253735;
+}
+
+#henry-robot-training .rt-photo img {
+  display: block;
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 50% 50%;
+}
+
+#henry-robot-training .rt-photo::after {
+  content: "";
+  position: absolute;
+  z-index: 0;
+  inset: 50% 0 0;
+  background: linear-gradient(transparent,rgba(4,18,24,.72));
+  pointer-events: none;
+}
+
+#henry-robot-training .rt-photo-caption {
+  position: absolute;
+  z-index: 1;
+  bottom: 12px;
+  left: 16px;
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  color: #fff;
+  font-size: 13px;
+  font-weight: 590;
+}
+
+#henry-robot-training .rt-photo-caption svg {
+  height: 15px;
+  width: 15px;
+  min-width: 15px;
+}
+
+#henry-robot-training .rt-camera-corners {
+  position: absolute;
+  inset: 12px;
+  z-index: 1;
+  pointer-events: none;
+}
+
+#henry-robot-training .rt-camera-corners b {
+  position: absolute;
+  width: 12px;
+  height: 12px;
+  border: 0 solid rgba(255,255,255,.75);
+}
+
+#henry-robot-training .rt-camera-corners b:nth-child(1) {
+  top: 0;
+  left: 0;
+  border-width: 1px 0 0 1px;
+}
+
+#henry-robot-training .rt-camera-corners b:nth-child(2) {
+  top: 0;
+  right: 0;
+  border-width: 1px 1px 0 0;
+}
+
+#henry-robot-training .rt-camera-corners b:nth-child(3) {
+  bottom: 0;
+  right: 0;
+  border-width: 0 1px 1px 0;
+}
+
+#henry-robot-training .rt-camera-result {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 10px 17px 12px;
+  font-size: 12px;
+  color: var(--rt-muted);
+  min-height: 36px;
+}
+
+#henry-robot-training .rt-camera-result svg {
+  width: 15px;
+  height: 15px;
+  min-width: 15px;
+}
+
+#henry-robot-training .rt-camera-result[data-alert=true] {
+  color: var(--rt-warning);
+  font-weight: 600;
+}
+
+#henry-robot-training .rt-lower {
+  display: grid;
+  grid-template-columns: minmax(0,1.22fr) minmax(0,.84fr);
+  gap: 15px;
+  margin-top: 15px;
+  align-items: start;
+}
+
+#henry-robot-training .rt-saved .rt-panel-head,#henry-robot-training .rt-guides .rt-panel-head {
+  padding-bottom: 10px;
+}
+
+#henry-robot-training .rt-routine {
+  margin: 0 17px;
+  padding: 4px 0 15px;
+}
+
+#henry-robot-training .rt-routine + .rt-routine {
+  padding-top: 14px;
+  border-top: 1px solid var(--rt-rule);
+}
+
+#henry-robot-training .rt-routine-name {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+#henry-robot-training .rt-routine-name > div {
+  min-width: 0;
+}
+
+#henry-robot-training .rt-routine-name h3 {
+  font-size: 15px;
+  overflow-wrap: anywhere;
+}
+
+#henry-robot-training .rt-routine-name small, #henry-robot-training .rt-resource small {
+  display: block;
+  font-size: 11.5px;
+  margin-top: 2px;
+  color: var(--rt-muted);
+}
+
+#henry-robot-training .rt-routine-icon {
+  display: grid;
+  place-items: center;
+  flex: 0 0 35px;
+  height: 35px;
+  border-radius: 8px;
+  background: var(--rt-teal-soft);
+  color: var(--rt-teal);
+}
+
+#henry-robot-training .rt-routine-icon svg {
+  width: 18px;
+  height: 18px;
+}
+
+#henry-robot-training .rt-sequence {
+  font-size: 12px;
+  line-height: 1.55;
+  color: var(--rt-muted);
+  margin-top: 9px;
+}
+
+#henry-robot-training .rt-routine-actions, #henry-robot-training .rt-form-actions {
+  display: flex;
+  gap: 14px;
+  align-items: center;
+  flex-wrap: wrap;
+  margin-top: 10px;
+}
+
+#henry-robot-training .rt-run {
+  min-height: 31px;
+  padding: 6px 10px;
+  font-size: 12px;
+  color: var(--rt-teal);
+}
+
+#henry-robot-training .rt-run svg {
+  width: 14px;
+  height: 14px;
+  min-width: 14px;
+}
+
+#henry-robot-training .rt-text-button, #henry-robot-training .rt-back {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  border: 0;
+  padding: 4px 1px;
+  background: transparent;
+  border-radius: 3px;
+  color: var(--rt-teal);
+  font-weight: 570;
+  font-size: 12.5px;
+}
+
+#henry-robot-training .rt-text-button:hover:not(:disabled), #henry-robot-training .rt-back:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+#henry-robot-training .rt-text-button svg, #henry-robot-training .rt-back svg {
+  width: 14px;
+  height: 14px;
+  min-width: 14px;
+}
+
+#henry-robot-training .rt-back {
+  margin-bottom: 3px;
+  padding-top: 0;
+}
+
+#henry-robot-training .rt-resource {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0 17px;
+  padding: 10px 0 12px;
+  text-decoration: none;
+  color: var(--rt-ink);
+}
+
+#henry-robot-training .rt-resource + .rt-resource {
+  border-top: 1px solid var(--rt-rule);
+}
+
+#henry-robot-training .rt-resource:hover b {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  color: var(--rt-teal);
+}
+
+#henry-robot-training .rt-resource b {
+  display: block;
+  font-weight: 560;
+  font-size: 13px;
+  line-height: 1.3;
+}
+
+#henry-robot-training .rt-resource-icon {
+  align-self: center;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  flex: 0 0 32px;
+  border-radius: 6px;
+  background: var(--rt-subtle);
+  color: var(--rt-teal);
+}
+
+#henry-robot-training .rt-resource-arrow {
+  margin-left: auto;
+  color: var(--rt-muted);
+}
+
+#henry-robot-training .rt-editor-grid {
+  display: grid;
+  grid-template-columns: minmax(0,1.22fr) minmax(0,.84fr);
+  gap: 15px;
+  align-items: start;
+}
+
+#henry-robot-training .rt-builder {
+  padding: 18px;
+}
+
+#henry-robot-training .rt-label {
+  display: block;
+  margin: 17px 0 6px;
+  font-size: 13px;
+  font-weight: 580;
+}
+
+#henry-robot-training :is(input,select) {
+  min-width: 0;
+  max-width: 100%;
+  width: 100%;
+  border: 1px solid var(--rt-border);
+  border-radius: 6px;
+  background: var(--rt-surface);
+  color: var(--rt-ink);
+  padding: 7px 9px;
+  font-size: 13px;
+  line-height: 1.4;
+  min-height: 35px;
+}
+
+#henry-robot-training input::placeholder {
+  color: var(--rt-muted);
+}
+
+#henry-robot-training .rt-steps-head, #henry-robot-training .rt-test-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+#henry-robot-training .rt-steps-head {
+  margin: 14px 0 8px;
+}
+
+#henry-robot-training .rt-steps {
+  list-style: none;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+}
+
+#henry-robot-training .rt-step {
+  display: grid;
+  grid-template-columns: 23px minmax(0,1fr) auto;
+  align-items: center;
+  gap: 7px;
+}
+
+#henry-robot-training .rt-step-number {
+  font-size: 12px;
+  line-height: 22px;
+  text-align: center;
+  background: var(--rt-teal-soft);
+  color: var(--rt-teal);
+  font-weight: 600;
+  border-radius: 5px;
+}
+
+#henry-robot-training .rt-step-actions {
+  display: flex;
+  gap: 1px;
+}
+
+#henry-robot-training .rt-icon-button {
+  width: 26px;
+  height: 31px;
+  padding: 0;
+  display: inline-grid;
+  place-items: center;
+  border: 1px solid transparent;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--rt-muted);
+}
+
+#henry-robot-training .rt-icon-button svg {
+  width: 15px;
+  height: 15px;
+  min-width: 15px;
+}
+
+#henry-robot-training .rt-icon-button:disabled {
+  opacity: .32;
+}
+
+#henry-robot-training .rt-remove:hover:not(:disabled) {
+  color: var(--rt-danger);
+}
+
+#henry-robot-training .rt-form-actions {
+  padding-top: 15px;
+  margin-top: 17px;
+  border-top: 1px solid var(--rt-rule);
+  gap: 8px;
+  justify-content: flex-end;
+}
+
+#henry-robot-training .rt-test-image {
+  aspect-ratio: 1.7;
+  min-height: 0;
+  flex: none;
+}
+
+#henry-robot-training .rt-test-detail {
+  padding: 13px 17px 17px;
+}
+
+#henry-robot-training .rt-test-detail p {
+  margin-top: 4px;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--rt-muted);
+}
+
+#henry-robot-training .rt-test-detail p[data-alert=true] {
+  color: var(--rt-warning);
+}
+
+#henry-robot-training .rt-text-stop {
+  color: var(--rt-danger);
+}
+
+#henry-robot-training .rt-validation {
+  margin-top: 10px;
+  color: var(--rt-danger);
+  font-size: 13px;
+}
+
+@media (max-width:720px) {
+  #henry-robot-training .rt-body {
+    padding: 18px 14px;
+  }
+  #henry-robot-training .rt-workspace {
+    grid-template-columns: minmax(0,.97fr) minmax(0,1.03fr);
+    gap: 10px;
+  }
+  #henry-robot-training .rt-lower, #henry-robot-training .rt-editor-grid {
+    gap: 10px;
+  }
+  #henry-robot-training .rt-command {
+    gap: 5px;
+    padding-inline: 7px;
+  }
+  #henry-robot-training .rt-identity {
+    gap: 8px;
+    padding-inline: 12px;
+  }
+  #henry-robot-training .rt-control-body {
+    padding-inline: 12px;
+  }
+}
+
+@media (max-width:595px) {
+  #henry-robot-training .rt-workspace, #henry-robot-training .rt-lower, #henry-robot-training .rt-editor-grid {
+    grid-template-columns: minmax(0,1fr);
+  }
+  #henry-robot-training .rt-photo {
+    aspect-ratio: 2;
+    min-height: 0;
+    flex: none;
+  }
+  #henry-robot-training .rt-title-row {
+    gap: 10px;
+    margin-bottom: 14px;
+  }
+  #henry-robot-training .rt-mode {
+    font-size: 11.5px;
+  }
+  #henry-robot-training .rt-title-actions {
+    gap: 9px;
+  }
+  #henry-robot-training .rt-mast {
+    flex-wrap: wrap;
+    gap: 5px 10px;
+    padding: 9px 14px;
+  }
+  #henry-robot-training .rt-brand {
+    gap: 9px;
+  }
+  #henry-robot-training .rt-logo {
+    width: 80px;
+  }
+  #henry-robot-training .rt-product {
+    font-size: 15px;
+  }
+  #henry-robot-training h1 {
+    font-size: 29px;
+  }
+  #henry-robot-training .rt-lower {
+    margin-top: 10px;
+  }
+  #henry-robot-training .rt-test-image {
+    aspect-ratio: 2;
+  }
+}
+
+@media (max-width:365px) {
+  #henry-robot-training .rt-mast {
+    gap: 7px;
+  }
+  #henry-robot-training .rt-step {
+    grid-template-columns: 21px minmax(0,1fr);
+  }
+  #henry-robot-training .rt-step-actions {
+    grid-column: 2;
+    justify-content: flex-end;
+  }
+  #henry-robot-training .rt-title-row {
+    display: grid;
+  }
+}
+
+@media (pointer:coarse) {
+  #henry-robot-training :is(.rt-action,.rt-icon-button,.rt-text-button,.rt-back,.rt-resource) {
+    min-height: 44px;
+  }
+  #henry-robot-training .rt-icon-button {
+    width: 44px;
+  }
+  #henry-robot-training :is(input,select) {
+    font-size: 16px;
+    min-height: 44px;
+  }
+}
+
+@media (pointer:coarse) and (max-width:650px) {
+  #henry-robot-training .rt-step {
+    grid-template-columns: 22px minmax(0,1fr);
+  }
+  #henry-robot-training .rt-step-actions {
+    grid-column: 2;
+    justify-content: flex-end;
+  }
+}
