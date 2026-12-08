@@ -69,6 +69,9 @@ function SiteHeader({
           <a href="/case-studies">
             CASE STUDIES
           </a>
+          <a href="/videos">
+            VIDEOS
+          </a>
 
           <a href="/#about">
             ABOUT

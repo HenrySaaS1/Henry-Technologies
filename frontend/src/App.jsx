@@ -6,6 +6,7 @@ import ClientOnboarding from './ClientOnboarding.jsx'
 import ProductsPage from './pages/ProductsPage.jsx'
 import CaseStudiesPage from './pages/CaseStudiesPage.jsx'
 import PricingPage from './pages/PricingPage.jsx'
+import VideoLibraryPage from './pages/VideoLibraryPage.jsx'
 import HomePage from './pages/HomePage.jsx'
 import ComputerVisionTestPage from './pages/ComputerVisionTestPage.jsx'
 import RobotTrainingTestPage from './pages/RobotTrainingTestPage.jsx'
@@ -320,6 +321,10 @@ function App() {
   const isCaseStudiesPage =
     typeof window !== 'undefined' &&
     /\/case-studies\/?$/.test(window.location.pathname)
+  const isVideoLibraryPage =
+    typeof window !== 'undefined' &&
+    /^\/videos\/?$/.test(window.location.pathname)
+  const isPublicSubpage = isPricingPage || isProductsPage || isCaseStudiesPage || isVideoLibraryPage
   const isOnboardingPage =
     typeof window !== 'undefined' && /\/onboarding\/?$/.test(window.location.pathname)
 
@@ -481,6 +486,7 @@ function App() {
 
     const path = window.location.pathname.replace(/\/+$/, '') || '/'
     const allow = (p) => path === p || path.startsWith(`${p}/`)
+    if (path === '/videos') return
     if (allow('/onboarding') || allow('/pricing') || allow('/products') || allow('/case-studies')) return
 
     const harlandUser = isHarlandWorkspaceUser(currentUser)
@@ -668,8 +674,7 @@ function App() {
 
   const openAuthFromAnyPage = (mode = 'signin') => {
     if (typeof window === 'undefined') return
-    const onLanding = !isPricingPage && !isProductsPage && !isCaseStudiesPage
-    if (onLanding) {
+    if (!isPublicSubpage) {
       openAuthModal(mode)
       return
     }
@@ -733,7 +738,7 @@ function App() {
 
   useEffect(() => {
     if (typeof window === 'undefined') return
-    if (isPricingPage || isProductsPage || isCaseStudiesPage) return
+    if (isPublicSubpage) return
     const params = new URLSearchParams(window.location.search)
     const auth = params.get('auth')
     if (auth !== 'signin' && auth !== 'signup') return
@@ -741,7 +746,7 @@ function App() {
     params.delete('auth')
     const next = `${window.location.pathname}${params.toString() ? `?${params.toString()}` : ''}${window.location.hash || ''}`
     window.history.replaceState({}, '', next || '/')
-  }, [isPricingPage, isProductsPage, isCaseStudiesPage])
+  }, [isPublicSubpage])
 
   const submitSignup = async (event) => {
     event.preventDefault()
@@ -983,6 +988,7 @@ function App() {
     { href: '/products#systems', label: '   ◦ Systems' },
     { href: '/products#status', label: '   ◦ Status' },
     { href: '/case-studies', label: 'CASE STUDIES' },
+    { href: '/videos', label: 'VIDEOS' },
     { href: '/#about', label: 'ABOUT' },
     ...(SHOW_NAV_PRICING_LINK ? [{ href: '/pricing', label: 'PRICING' }] : []),
     { href: '/#request-demo', label: 'CONTACT' },
@@ -1039,7 +1045,7 @@ function App() {
     dashboardBase &&
     (currentPath === dashboardBase || currentPath.startsWith(`${dashboardBase}/`))
 
-  if (isDashboardPage && !isOnboardingPage && !isPricingPage && !isProductsPage && !isCaseStudiesPage) {
+  if (isDashboardPage && !isOnboardingPage && !isPublicSubpage) {
     return (
       <BrowserRouter basename={dashboardBase}>
         <div className="page page--client">
@@ -1049,7 +1055,7 @@ function App() {
     )
   }
 
-  if (isPricingPage) {
+  if (isPricingPage || isVideoLibraryPage) {
     return (
       <div className="page">
 
@@ -1063,7 +1069,7 @@ function App() {
           signOut={signOut}
         />
 
-        <PricingPage />
+        {isVideoLibraryPage ? <VideoLibraryPage /> : <PricingPage />}
 
         <SiteFooter />
 
