@@ -987,7 +987,7 @@ function App() {
     { href: '/products#security', label: '   ◦ Security' },
     { href: '/products#systems', label: '   ◦ Systems' },
     { href: '/products#status', label: '   ◦ Status' },
-    { href: '/case-studies', label: 'CASE STUDIES' },
+    /* { href: '/case-studies', label: 'CASE STUDIES' }, */
     { href: '/videos', label: 'VIDEOS' },
     { href: '/#about', label: 'ABOUT' },
     ...(SHOW_NAV_PRICING_LINK ? [{ href: '/pricing', label: 'PRICING' }] : []),
