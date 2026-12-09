@@ -15,7 +15,7 @@ function CaseStudiesPage({
                 className="case-studies-page-top-strip"
                 aria-label="Case Studies page title"
             >
-                <h1>CASE STUDIES</h1>
+                <h1>INDUSTRY APPLICATIONS</h1>
             </section>
 
             <section

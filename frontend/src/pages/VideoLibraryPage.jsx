@@ -60,11 +60,7 @@ export default function VideoLibraryPage() {
     <main className="hvl" aria-labelledby="hvl-title">
       <div className="hvl-hero">
         <div className="hvl-wrap">
-          <h1 id="hvl-title">HENRY Video Library</h1>
-          <p>Watch Hank and HENRY SnapShot in action on the factory floor.</p>
-          <nav className="hvl-jumps" aria-label="Video categories">
-            {videoSections.map(({ id, title }) => <a href={'#' + id} key={id}>{title}</a>)}
-          </nav>
+          <h1 id="hvl-title">HENRY SnapShot Examples</h1>
         </div>
       </div>
 

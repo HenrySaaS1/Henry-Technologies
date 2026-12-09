@@ -394,7 +394,7 @@ function HomePage({
         className="case-studies"
       >
         <h2>
-          CASE STUDIES
+          INDUSTRY APPLICATIONS
         </h2>
 
         <div className="card-grid three">

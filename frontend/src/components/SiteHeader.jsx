@@ -66,9 +66,9 @@ function SiteHeader({
         >
           <ProductsMenuLink />
 
-          <a href="/case-studies">
+          {/* <a href="/case-studies">
             CASE STUDIES
-          </a>
+          </a> */}
           <a href="/videos">
             VIDEOS
           </a>
