@@ -4,6 +4,7 @@ export const videoSections = [
     id: 'safety',
     title: 'Safety',
     videos: [
+      { id: '38d22YUw1ps', title: 'Oil Leak Detected' },
       { id: '4uQrA9TMXoQ', title: 'Empty Safety Glasses Bin' },
       { id: 'c8Ro2jzXKcQ', title: 'Eye Protection Issue' },
       { id: 'uhEdgBFVMD8', title: 'Unattended Package' },
