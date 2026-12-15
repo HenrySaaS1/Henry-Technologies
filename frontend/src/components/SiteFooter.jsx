@@ -26,9 +26,9 @@ function SiteFooter() {
           </div>
 
           <p>
-            Transforming Visual Information
+            Turning Visual Information
             <br />
-            Into Actionable Data
+            Into Action
           </p>
 
         </div>

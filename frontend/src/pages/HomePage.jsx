@@ -1,3 +1,4 @@
+import { useState, useSyncExternalStore } from 'react'
 import heroMainSecondImage from '../assets/hero-image-2.jpeg'
 
 import caseStudies from '../data/caseStudies.js'
@@ -148,10 +149,48 @@ const targetClients = [
   },
 ]
 
+const motionPreference = '(prefers-reduced-motion: reduce)'
+
+function subscribeToMotionPreference(onChange) {
+  const query = window.matchMedia(motionPreference)
+  query.addEventListener('change', onChange)
+  return () => query.removeEventListener('change', onChange)
+}
+
+function prefersReducedMotion() {
+  return window.matchMedia(motionPreference).matches
+}
+
+function HeroVideo() {
+  const [failed, setFailed] = useState(false)
+
+  if (failed) return null
+
+  return (
+    <video
+      className="hero-video"
+      src={`${import.meta.env.BASE_URL}videos/henry-hero.mp4`}
+      poster={heroMainSecondImage}
+      autoPlay
+      muted
+      loop
+      playsInline
+      aria-hidden="true"
+      onError={() => setFailed(true)}
+    />
+  )
+}
+
 function HomePage({
   authBypass,
   onGetStarted,
 }) {
+  const reducedMotion = useSyncExternalStore(
+    subscribeToMotionPreference,
+    prefersReducedMotion,
+    () => true,
+  )
+
   return (
     <>
       <section
@@ -160,6 +199,7 @@ function HomePage({
           '--hero-url': `url(${heroMainSecondImage})`,
         }}
       >
+        {!reducedMotion && <HeroVideo />}
         <div className="hero-inner">
           <HeroLiveChartsHud />
 
@@ -169,9 +209,9 @@ function HomePage({
             </h1>
 
             <p>
-              Transforming Visual Information{' '}
+              Turning Visual Information{' '}
               <br className="mobile-hero-break" />
-              Into Actionable Data
+              Into Action
             </p>
 
             <button
