@@ -14,8 +14,6 @@ import statusProductImage from '../assets/uploads/product-status-new.jpg'
 
 import aboutHenryImage from '../assets/about-henry.png'
 
-import HeroLiveChartsHud from '../HeroLiveCharts.jsx'
-
 import targetManufacturingImage from '../assets/uploads/target-manufacturing.jpg'
 import targetWarehouseImage from '../assets/uploads/target-warehouse.jpg'
 import targetConstructionImage from '../assets/uploads/target-construction.jpg'
@@ -149,19 +147,22 @@ const targetClients = [
   },
 ]
 
-const motionPreference = '(prefers-reduced-motion: reduce)'
-
-function subscribeToMotionPreference(onChange) {
-  const query = window.matchMedia(motionPreference)
-  query.addEventListener('change', onChange)
-  return () => query.removeEventListener('change', onChange)
+function mediaQueryStore(query) {
+  return {
+    subscribe(onChange) {
+      const media = window.matchMedia(query)
+      media.addEventListener('change', onChange)
+      return () => media.removeEventListener('change', onChange)
+    },
+    matches: () => window.matchMedia(query).matches,
+  }
 }
 
-function prefersReducedMotion() {
-  return window.matchMedia(motionPreference).matches
-}
+const motionPreference = mediaQueryStore('(prefers-reduced-motion: reduce)')
+const squareHero = mediaQueryStore('(max-width: 900px) and (orientation: portrait)')
+const videoDirectory = `${import.meta.env.BASE_URL}videos/`
 
-function HeroVideo() {
+function HeroVideo({ src, poster }) {
   const [failed, setFailed] = useState(false)
 
   if (failed) return null
@@ -169,8 +170,8 @@ function HeroVideo() {
   return (
     <video
       className="hero-video"
-      src={`${import.meta.env.BASE_URL}videos/henry-hero.mp4`}
-      poster={heroMainSecondImage}
+      src={src}
+      poster={poster}
       autoPlay
       muted
       loop
@@ -186,23 +187,32 @@ function HomePage({
   onGetStarted,
 }) {
   const reducedMotion = useSyncExternalStore(
-    subscribeToMotionPreference,
-    prefersReducedMotion,
+    motionPreference.subscribe,
+    motionPreference.matches,
     () => true,
   )
+  const isSquareVideo = useSyncExternalStore(
+    squareHero.subscribe,
+    squareHero.matches,
+    () => false,
+  )
+  const videoSrc = videoDirectory + (isSquareVideo ? 'henry-hero-mobile.mp4' : 'henry-hero.mp4')
+  const poster = isSquareVideo ? videoDirectory + 'henry-hero-mobile.webp' : heroMainSecondImage
 
   return (
     <>
       <section
         className="hero"
         style={{
-          '--hero-url': `url(${heroMainSecondImage})`,
+          '--hero-url': `url("${poster}")`,
         }}
       >
-        {!reducedMotion && <HeroVideo />}
+        <div className={isSquareVideo ? 'hero-media hero-media--square' : 'hero-media'}>
+          {!reducedMotion && (
+            <HeroVideo key={videoSrc} src={videoSrc} poster={poster} />
+          )}
+        </div>
         <div className="hero-inner">
-          <HeroLiveChartsHud />
-
           <div className="overlay">
             <h1>
               When You Need Answers Now
