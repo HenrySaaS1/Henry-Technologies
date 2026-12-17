@@ -1,5 +1,5 @@
 import { useState, useSyncExternalStore } from 'react'
-import heroMainSecondImage from '../assets/hero-image-2.jpeg'
+import heroMainSecondImage from '../assets/hero-image-2.png'
 
 import caseStudies from '../data/caseStudies.js'
 

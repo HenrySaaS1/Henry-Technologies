@@ -1162,7 +1162,10 @@ function App() {
         onGetStarted={() =>
           AUTH_BYPASS
             ? enterBypassWorkspace()
-            : openAuthModal('signup')
+            : document.getElementById('request-demo')?.scrollIntoView({
+              behavior: 'smooth',
+              block: 'start',
+            })
         }
       />
 

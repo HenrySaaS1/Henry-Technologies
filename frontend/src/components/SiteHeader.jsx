@@ -88,13 +88,6 @@ function SiteHeader({
 
           <div className="topbar-actions">
 
-            <a
-              className="btn-contact-nav"
-              href="/#request-demo"
-            >
-              Request a demo
-            </a>
-
             {currentUser ? (
               <button
                 type="button"

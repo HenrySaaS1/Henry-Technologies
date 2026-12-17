@@ -134,25 +134,6 @@ h3 {
   color: #0b63d1;
 }
 
-.btn-contact-nav {
-  display: inline-flex;
-  align-items: center;
-  font-family: "Montserrat", "Open Sans", Arial, sans-serif;
-  border: 1px solid #0d2f73;
-  background: #fff;
-  color: #0d2f73;
-  border-radius: 5px;
-  padding: 0.7rem 1rem;
-  font-size: 0.95rem;
-  font-weight: 600;
-  cursor: pointer;
-  text-decoration: none;
-}
-
-.btn-contact-nav:hover {
-  background: rgba(11, 99, 209, 0.06);
-}
-
 .logo {
   display: flex;
   align-items: center;
@@ -11276,11 +11257,6 @@ a.btn-dark {
     justify-content: flex-end;
   }
 
-  .btn-contact-nav {
-    display: none;
-  }
-
-  .btn-contact-nav,
   .btn-signin-nav,
   .btn-dark {
     font-size: 0.86rem;
@@ -11726,12 +11702,6 @@ a.btn-dark {
 
   .topbar-actions {
     gap: 0.34rem;
-  }
-
-  .btn-contact-nav {
-    font-size: 0.74rem;
-    padding: 0.38rem 0.52rem;
-    border-radius: 6px;
   }
 
   .btn-signin-nav {
