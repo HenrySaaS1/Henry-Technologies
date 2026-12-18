@@ -16,7 +16,9 @@ export const videoSections = [
     id: 'security',
     title: 'Security',
     videos: [
-      { id: 'Q8qXI0GTXJo', title: 'HENRY Technologies SnapShot Security' },
+      { id: 'LZQCdOchdX8', title: 'Unusual Movement Detected After Hours' },
+      { id: 'S77BNFNeRWg', title: 'Open Factory Window Detected After Hours' },
+      { id: 'wpAOLTDFAsc', title: 'Open Factory Door Detected After Hours' },
     ],
   },
   {
