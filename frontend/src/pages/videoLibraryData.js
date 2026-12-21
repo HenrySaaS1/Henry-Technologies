@@ -5,7 +5,7 @@ export const videoSections = [
     title: 'Safety',
     videos: [
       { id: '38d22YUw1ps', title: 'Oil Leak Detected' },
-      { id: '4uQrA9TMXoQ', title: 'Empty Safety Glasses Bin' },
+      { id: 'ZjkZ4FkPeqw', title: 'Empty Safety Glasses Bin' },
       { id: 'c8Ro2jzXKcQ', title: 'Eye Protection Issue' },
       { id: 'uhEdgBFVMD8', title: 'Unattended Package' },
       { id: 'wwc5sUwgUtM', title: 'HENRY SnapShot Detecting A Spill' },
