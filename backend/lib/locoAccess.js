@@ -16,8 +16,7 @@ export function locoAdmin(user) {
   return user?.slug === "loco" && user.role === "ADMIN";
 }
 
-// For the future Loco file router. Query by BOTH the supplied resource ID and
-// req.account.slug; authorization alone does not establish record ownership.
+// File reads and writes must also use the authenticated workspace as their storage prefix.
 export function requireLocoAdmin(req, res, next) {
   if (!req.account) return res.status(401).json({ ok: false, code: "SIGN_IN_REQUIRED" });
   if (!locoAdmin(req.account)) return res.status(403).json({ ok: false, code: "LOCO_ADMIN_REQUIRED" });

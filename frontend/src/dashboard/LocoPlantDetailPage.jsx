@@ -1,3 +1,4 @@
+import { Link } from 'react-router-dom'
 import { useState } from 'react'
 import locoLogo from '../assets/clients/loco-manufacturing-logo.jpeg'
 import safetyPpe from '../assets/uploads/loco/safety/loco-safety-ppe.png'
@@ -283,13 +284,15 @@ function getBadgeClass(badge) {
   return 'loco-detail-badge--neutral'
 }
 
-export default function LocoPlantDetailPage({ companyName = 'LOCO MANUFACTURING, INC.', nowTick }) {
+export default function LocoPlantDetailPage({ plant, companyName = 'LOCO MANUFACTURING, INC.', nowTick }) {
   const [tab, setTab] = useState('safety')
+  const northline = plant.id === 'northline'
+  const caption = plant.name + ' | ' + (northline ? 'PLT 102' : plant.location)
   const tick = nowTick ?? new Date()
 
-  const today = tick.toLocaleDateString(undefined, { dateStyle: 'long' })
+  const today = tick.toLocaleDateString(undefined, { dateStyle: 'long', timeZone: plant.siteTimeZone })
   const time = tick.toLocaleTimeString(undefined, {
-    timeZone: 'America/New_York',
+    timeZone: plant.siteTimeZone,
     hour: 'numeric',
     minute: '2-digit',
     timeZoneName: 'short',
@@ -311,13 +314,13 @@ export default function LocoPlantDetailPage({ companyName = 'LOCO MANUFACTURING,
           <img className="loco-detail-logo-img" src={locoLogo} alt="Loco Manufacturing" />
           <div>
             <strong>{companyName}</strong>
-            <span>Northline Assembly Plant | PLT 102</span>
+            <span>{caption}</span>
           </div>
         </div>
 
         <div className="loco-detail-title">
           <h1>{title}</h1>
-          <p>Northline Assembly Plant &nbsp; | &nbsp; PLT 102</p>
+          <p>{caption}</p>
         </div>
 
         <div className="loco-detail-time">
@@ -334,34 +337,30 @@ export default function LocoPlantDetailPage({ companyName = 'LOCO MANUFACTURING,
 
       <div className="loco-detail-body">
         <aside className="loco-detail-side">
-          <a className="loco-detail-back" href="/loco">
+          <Link className="loco-detail-back" to="/">
             ← Back to overview
-          </a>
+          </Link>
 
           <section className="loco-detail-side-card">
             <h2>Plant Details</h2>
             <p className="loco-detail-k">Plant</p>
-            <strong>Northline Assembly Plant</strong>
-
-            <p className="loco-detail-k">Plant Code</p>
-            <strong>PLT 102</strong>
-
-            <p className="loco-detail-k">Description</p>
-            <p>Automotive assembly and robotics production line</p>
-
-            <p className="loco-detail-k">Plant Manager</p>
-            <strong>Sarah Coleman</strong>
-
+            <strong>{plant.name}</strong>
+            <p className="loco-detail-k">Location</p>
+            <strong>{plant.location}</strong>
+            {northline && (
+              <>
+                <p className="loco-detail-k">Plant Code</p>
+                <strong>PLT 102</strong>
+                <p className="loco-detail-k">Description</p>
+                <p>Automotive assembly and robotics production line</p>
+                <p className="loco-detail-k">Plant Manager</p>
+                <strong>{plant.lead}</strong>
+              </>
+            )}
             <p className="loco-detail-k">Lead</p>
-            <strong>
-              {tab === 'safety'
-                ? 'David Parker'
-                : tab === 'security'
-                  ? 'Angela Ruiz'
-                  : tab === 'systems'
-                    ? 'Michael Chen'
-                    : 'Sarah Coleman'}
-            </strong>
+            <strong>{northline ? ({
+              safety: 'David Parker', security: 'Angela Ruiz', systems: 'Michael Chen',
+            }[tab] || plant.lead) : plant.lead}</strong>
           </section>
 
           <section className="loco-detail-side-card">
@@ -376,12 +375,12 @@ export default function LocoPlantDetailPage({ companyName = 'LOCO MANUFACTURING,
 
           <div className="loco-detail-local-time">
             Local Time: {tick.toLocaleDateString(undefined, {
-              timeZone: 'America/New_York',
+              timeZone: plant.siteTimeZone,
               weekday: 'short',
               month: 'short',
               day: 'numeric',
             })}, {tick.toLocaleTimeString(undefined, {
-              timeZone: 'America/New_York',
+              timeZone: plant.siteTimeZone,
               hour: 'numeric',
               minute: '2-digit',
               timeZoneName: 'short',
@@ -403,6 +402,7 @@ export default function LocoPlantDetailPage({ companyName = 'LOCO MANUFACTURING,
             ))}
           </nav>
 
+          {!northline && <p>Sample dashboard metrics and events for illustration.</p>}
           <section className="loco-detail-kpis">
             {KPI_DATA[tab].map((item) => (
               <article className="loco-detail-kpi" key={item.label}>

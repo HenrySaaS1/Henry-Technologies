@@ -149,7 +149,7 @@ function PlantCard({ p, nowTick }) {
 
   return (
     <Link
-      to="/plant"
+      to={'/plant?plant=' + p.id}
       className={`aviora-port-card aviora-port-card--link aviora-port-card--${tone}`}
       aria-label={`Open plant dashboard for ${p.name}`}
     >

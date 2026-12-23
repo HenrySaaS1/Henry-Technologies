@@ -7,7 +7,7 @@ import {
 import { HARLAND_SAFETY_IMAGES } from './dashboard/harland/harlandSafetyImages.js'
 
 import { useCallback, useState, useEffect, useId, useRef, useMemo } from 'react'
-import { matchPath, Navigate, useLocation, useNavigate } from 'react-router-dom'
+import { Link, matchPath, Navigate, useLocation, useNavigate } from 'react-router-dom'
 import { titlesForProductIds } from './productCatalog.js'
 import henryLogo from './assets/henry-logo.png'
 import { LogoSpreadLine } from './LogoSpreadLine.jsx'
@@ -16,6 +16,8 @@ import { getToken, isDemoDashboardToken } from './apiClient.js'
 import { pushDashboardAlertsToOdoo, fetchOdooIntegrationStatus, DEFAULT_ODOO_EVENTS_APP_URL, DEFAULT_ODOO_SNAPSHOT_URL } from './dashboard/odooEvents.js'
 import AvioraConstructionPortfolio from './dashboard/AvioraConstructionPortfolio.jsx'
 import LocoManufacturingPortfolio from './dashboard/LocoManufacturingPortfolio.jsx'
+import LocoFiles from './dashboard/LocoFiles.jsx'
+import { LOCO_MANUFACTURING_PLANTS } from './dashboard/locoManufacturingData.js'
 import LocoPlantDetailPage from './dashboard/LocoPlantDetailPage.jsx'
 import AvioraPropertyDetailPage from './dashboard/AvioraPropertyDetailPage.jsx'
 import AvioraSafetySecurityDashboard from './dashboard/AvioraSafetySecurityDashboard.jsx'
@@ -5009,7 +5011,7 @@ function OverviewAiAlertsAside({
   )
 }
 
-export default function ClientDashboard({ user, onSignOut, canEdit }) {
+export default function ClientDashboard({ user, onSignOut, canEdit, refreshAccess }) {
   const location = useLocation()
   const navigate = useNavigate()
 
@@ -5157,6 +5159,12 @@ export default function ClientDashboard({ user, onSignOut, canEdit }) {
   const locoPlantPageActive =
     loco &&
     Boolean(matchPath({ path: 'plant', end: true }, pathnameForMatch))
+  const plantId = new URLSearchParams(location.search).get('plant')
+  const plant = LOCO_MANUFACTURING_PLANTS.find(p => p.id === plantId) || LOCO_MANUFACTURING_PLANTS[0]
+  const filesEnabled = loco && (user.role === 'ADMIN' || user.role === 'USER') && !isDemoDashboardToken(getToken())
+  const fileRoute = loco && matchPath('/files/:scope?', pathnameForMatch)
+  const fileScope = fileRoute?.params.scope
+  const validScope = fileScope === 'shared' || LOCO_MANUFACTURING_PLANTS.some(p => p.id === fileScope)
   const navItemsForPreset = useMemo(
     () => NAV_ITEMS.filter((item) => {
       if (loco && (item.id === 'users' || item.id === 'maintenance')) return false
@@ -5458,7 +5466,7 @@ export default function ClientDashboard({ user, onSignOut, canEdit }) {
             </>
           )}
         </div>
-        <div className="client-topbar-search" role="search">
+        <div className="client-topbar-search" role="search" hidden={Boolean(fileRoute)}>
           <label htmlFor="ws-search" className="client-sr-only">
             Search workspace
           </label>
@@ -5515,6 +5523,7 @@ export default function ClientDashboard({ user, onSignOut, canEdit }) {
                       role="menuitem"
                       onClick={() => {
                         setNotifOpen(false)
+                        if (fileRoute) navigate('/')
                         setTab('alerts')
                         setToast(n.title)
                       }}
@@ -5547,13 +5556,22 @@ export default function ClientDashboard({ user, onSignOut, canEdit }) {
         (user.planId && SUBSCRIPTION_PLAN_LABEL[user.planId]) ||
         activeProductTitles.length ? (
         <div className="client-meta-strip" role="status">
+          {filesEnabled && (
+            <Link className="lf-entry" to={fileRoute ? '/' : '/files/' + (locoPlantPageActive ? plant.id : 'shared')}>
+              {fileRoute ? '← Overview' : (
+                <><svg width="17" height="17" fill="none" stroke="currentColor" strokeWidth="1.8" viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="M3 7V5a1 1 0 0 1 1-1h5l3 3h8a1 1 0 0 1 1 1v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7Zm0 3h18"/>
+                </svg> Files</>
+              )}
+            </Link>
+          )}
           {loco ? (
             <div className="client-plan-pill">
               <span className="client-product-strip-label">Access</span>
               <span className={canEdit ? 'loco-access loco-access--admin' : 'loco-access'}>{accessLabel}</span>
             </div>
           ) : null}
-          {ctx.dashboardTemplate ? (
+          {!fileRoute && ctx.dashboardTemplate ? (
             <div
               className="client-template-pill"
               title={`${ctx.dashboardTemplate.name} — ${ctx.dashboardTemplate.sub}`}
@@ -5566,13 +5584,13 @@ export default function ClientDashboard({ user, onSignOut, canEdit }) {
               <span className="client-template-sub">{ctx.dashboardTemplate.sub}</span>
             </div>
           ) : null}
-          {user.planId && SUBSCRIPTION_PLAN_LABEL[user.planId] ? (
+          {!fileRoute && user.planId && SUBSCRIPTION_PLAN_LABEL[user.planId] ? (
             <div className="client-plan-pill">
               <span className="client-product-strip-label">Plan</span>
               <span className="client-plan-value">{SUBSCRIPTION_PLAN_LABEL[user.planId]}</span>
             </div>
           ) : null}
-          {activeProductTitles.length ? (
+          {!fileRoute && activeProductTitles.length ? (
             <div className="client-product-strip-inner">
               <span className="client-product-strip-label">Active products</span>
               <ul className="client-product-strip-list">
@@ -5592,9 +5610,9 @@ export default function ClientDashboard({ user, onSignOut, canEdit }) {
             <button
               key={item.id}
               type="button"
-              className={`client-nav-item${effectiveTab === item.id ? ' active' : ''}`}
+              className={`client-nav-item${!fileRoute && effectiveTab === item.id ? ' active' : ''}`}
               onClick={() => {
-                if (routeBuildingSiteId || routeAvioraPropertyId || locoPlantPageActive) navigate('/')
+                if (routeBuildingSiteId || routeAvioraPropertyId || locoPlantPageActive || fileRoute) navigate('/')
                 setTab(item.id)
               }}
             >
@@ -5609,7 +5627,14 @@ export default function ClientDashboard({ user, onSignOut, canEdit }) {
         <main
           className={`client-main${buildingPageActive ? ' client-main--building-route' : ''}${avioraPropertyPageActive ? ' client-main--aviora-property-route' : ''}${effectiveTab === 'safety' && presetKey === 'aviora' ? ' client-main--aviora-hub' : ''}`}
         >
-          {invalidBuildingRoute ? (
+          {fileRoute && !filesEnabled ? (
+            <Navigate to="/" replace />
+          ) : fileRoute && !validScope ? (
+            <Navigate to="/files/shared" replace />
+          ) : fileRoute ? (
+            <LocoFiles key={fileScope} scope={fileScope} user={user} canEdit={canEdit}
+              refreshAccess={refreshAccess} onSignOut={onSignOut} />
+          ) : invalidBuildingRoute ? (
             <Navigate to="/" replace />
           ) : invalidAvioraPropertyRoute ? (
             <Navigate to="/" replace />
@@ -5633,6 +5658,7 @@ export default function ClientDashboard({ user, onSignOut, canEdit }) {
 
           ) : locoPlantPageActive ? (
             <LocoPlantDetailPage
+              plant={plant}
               companyName={ctx.portfolioCompanyName || user.company}
               nowTick={nowTick}
             />
@@ -6494,9 +6520,9 @@ export default function ClientDashboard({ user, onSignOut, canEdit }) {
           <button
             key={`dock-${item.id}`}
             type="button"
-            className={`client-dock-item${effectiveTab === item.id ? ' is-active' : ''}`}
+            className={`client-dock-item${!fileRoute && effectiveTab === item.id ? ' is-active' : ''}`}
             onClick={() => {
-              if (routeBuildingSiteId || routeAvioraPropertyId || locoPlantPageActive) navigate('/')
+              if (routeBuildingSiteId || routeAvioraPropertyId || locoPlantPageActive || fileRoute) navigate('/')
               setTab(item.id)
             }}
           >

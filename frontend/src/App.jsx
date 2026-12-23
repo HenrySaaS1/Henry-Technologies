@@ -1,4 +1,4 @@
-import { useState, useEffect, useLayoutEffect, useRef } from 'react'
+import { useState, useEffect, useLayoutEffect, useRef, useCallback } from 'react'
 import { BrowserRouter } from 'react-router-dom'
 import ClientDashboard from './ClientDashboard.jsx'
 import ClientOnboarding from './ClientOnboarding.jsx'
@@ -538,7 +538,7 @@ function App() {
     window.location.replace('/onboarding')
   }, [currentUser, isRobotTrainingTestPage])
 
-  const signOut = () => {
+  const signOut = useCallback(() => {
     clearAuth()
     setCurrentUser(null)
     if (typeof window !== 'undefined') {
@@ -547,7 +547,7 @@ function App() {
         window.location.replace('/')
       }
     }
-  }
+  }, [])
 
   const enterBypassWorkspace = () => {
     setCurrentUser(bypassDemoUser())
@@ -1072,7 +1072,7 @@ function App() {
     return (
       <BrowserRouter basename={dashboardBase}>
         <div className="page page--client">
-          <ClientDashboard canEdit={canEdit} key={currentUser.email} user={currentUser} onSignOut={signOut} />
+          <ClientDashboard refreshAccess={refreshAccess} canEdit={canEdit} key={currentUser.email} user={currentUser} onSignOut={signOut} />
         </div>
       </BrowserRouter>
     )
