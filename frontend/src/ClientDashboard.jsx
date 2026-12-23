@@ -5165,7 +5165,7 @@ export default function ClientDashboard({ user, onSignOut, canEdit, refreshAcces
   const fileToken = loco ? getToken() : null
   const filesEnabled = canEditLoco(user, Boolean(fileToken) && !isDemoDashboardToken(fileToken))
   const fileRoute = loco && matchPath('/files/:scope?', pathnameForMatch)
-  const fileScope = fileRoute?.params.scope
+  const fileScope = fileRoute?.params?.scope
   const validScope = fileScope === 'shared' || LOCO_MANUFACTURING_PLANTS.some(p => p.id === fileScope)
   const navItemsForPreset = useMemo(
     () => NAV_ITEMS.filter((item) => {
@@ -5234,6 +5234,12 @@ export default function ClientDashboard({ user, onSignOut, canEdit, refreshAcces
     effectiveTab === 'locations' && ctx.locationsLeadSub
       ? ctx.locationsLeadSub
       : heading.sub ?? ctx.sub
+  const mainHeader = (
+    <div className="client-main-header">
+      <h1 className="client-main-title">{mainTitle}</h1>
+      <p className="client-main-sub">{mainSub}</p>
+    </div>
+  )
   const footprintBlurb =
     ctx.footprintSub ||
     'Global footprint — site leadership, local time, headcount, and efficiency by region.'
@@ -5468,25 +5474,27 @@ export default function ClientDashboard({ user, onSignOut, canEdit, refreshAcces
             </>
           )}
         </div>
-        <div className="client-topbar-search" role="search" hidden={Boolean(fileRoute)}>
-          <label htmlFor="ws-search" className="client-sr-only">
-            Search workspace
-          </label>
-          <input
-            id="ws-search"
-            type="search"
-            className="client-search-input"
-            placeholder="Search lines, SKUs, lots…"
-            value={searchQ}
-            onChange={(e) => setSearchQ(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter') {
-                e.preventDefault()
-                runWorkspaceSearch()
-              }
-            }}
-          />
-        </div>
+        {!loco ? (
+          <div className="client-topbar-search" role="search">
+            <label htmlFor="ws-search" className="client-sr-only">
+              Search workspace
+            </label>
+            <input
+              id="ws-search"
+              type="search"
+              className="client-search-input"
+              placeholder="Search lines, SKUs, lots…"
+              value={searchQ}
+              onChange={(e) => setSearchQ(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') {
+                  e.preventDefault()
+                  runWorkspaceSearch()
+                }
+              }}
+            />
+          </div>
+        ) : null}
         <div className="client-topbar-mid">
           <div className="client-live-pill" title="Demo live indicator">
             <span className="client-live-dot" aria-hidden="true" />
@@ -5496,50 +5504,51 @@ export default function ClientDashboard({ user, onSignOut, canEdit, refreshAcces
             {clockLine}
           </time>
         </div>
-        <div className="client-notif-wrap" ref={notifWrapRef}>
-          <button
-            type="button"
-            className="client-notif-trigger"
-            aria-expanded={notifOpen}
-            aria-haspopup="true"
-            onClick={() => setNotifOpen((o) => !o)}
-          >
-            <svg className="client-notif-bell" width="20" height="20" viewBox="0 0 24 24" aria-hidden="true">
-              <path
-                fill="currentColor"
-                d="M12 22c1.1 0 2-.9 2-2h-4a2 2 0 002 2zm6-6V11c0-3.07-1.63-5.64-4.5-6.32V4a1.5 1.5 0 00-3 0v.68C7.64 5.36 6 7.92 6 11v5l-2 2v1h16v-1l-2-2z"
-              />
-            </svg>
-            <span className="client-notif-badge">{NOTIFICATION_ITEMS.length}</span>
-            <span className="client-sr-only">Notifications</span>
-          </button>
-          {notifOpen ? (
-            <div className="client-notif-dropdown" role="menu">
-              <p className="client-notif-dropdown-title">Notifications</p>
-              <ul className="client-notif-list">
-                {NOTIFICATION_ITEMS.map((n) => (
-                  <li key={n.id}>
-                    <button
-                      type="button"
-                      className="client-notif-item"
-                      role="menuitem"
-                      onClick={() => {
-                        setNotifOpen(false)
-                        if (fileRoute) navigate('/')
-                        setTab('alerts')
-                        setToast(n.title)
-                      }}
-                    >
-                      <span className="client-notif-item-title">{n.title}</span>
-                      <span className="client-notif-item-meta">{n.detail}</span>
-                      <span className="client-notif-item-when">{n.when}</span>
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          ) : null}
-        </div>
+        {!loco ? (
+          <div className="client-notif-wrap" ref={notifWrapRef}>
+            <button
+              type="button"
+              className="client-notif-trigger"
+              aria-expanded={notifOpen}
+              aria-haspopup="true"
+              onClick={() => setNotifOpen((o) => !o)}
+            >
+              <svg className="client-notif-bell" width="20" height="20" viewBox="0 0 24 24" aria-hidden="true">
+                <path
+                  fill="currentColor"
+                  d="M12 22c1.1 0 2-.9 2-2h-4a2 2 0 002 2zm6-6V11c0-3.07-1.63-5.64-4.5-6.32V4a1.5 1.5 0 00-3 0v.68C7.64 5.36 6 7.92 6 11v5l-2 2v1h16v-1l-2-2z"
+                />
+              </svg>
+              <span className="client-notif-badge">{NOTIFICATION_ITEMS.length}</span>
+              <span className="client-sr-only">Notifications</span>
+            </button>
+            {notifOpen ? (
+              <div className="client-notif-dropdown" role="menu">
+                <p className="client-notif-dropdown-title">Notifications</p>
+                <ul className="client-notif-list">
+                  {NOTIFICATION_ITEMS.map((n) => (
+                    <li key={n.id}>
+                      <button
+                        type="button"
+                        className="client-notif-item"
+                        role="menuitem"
+                        onClick={() => {
+                          setNotifOpen(false)
+                          setTab('alerts')
+                          setToast(n.title)
+                        }}
+                      >
+                        <span className="client-notif-item-title">{n.title}</span>
+                        <span className="client-notif-item-meta">{n.detail}</span>
+                        <span className="client-notif-item-when">{n.when}</span>
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ) : null}
+          </div>
+        ) : null}
         <div className="client-tenant">
           <span className="client-tenant-avatar" aria-hidden="true">
             {avatarLetter}
@@ -5586,13 +5595,13 @@ export default function ClientDashboard({ user, onSignOut, canEdit, refreshAcces
               <span className="client-template-sub">{ctx.dashboardTemplate.sub}</span>
             </div>
           ) : null}
-          {!fileRoute && user.planId && SUBSCRIPTION_PLAN_LABEL[user.planId] ? (
+          {!loco && user.planId && SUBSCRIPTION_PLAN_LABEL[user.planId] ? (
             <div className="client-plan-pill">
               <span className="client-product-strip-label">Plan</span>
               <span className="client-plan-value">{SUBSCRIPTION_PLAN_LABEL[user.planId]}</span>
             </div>
           ) : null}
-          {!fileRoute && activeProductTitles.length ? (
+          {!loco && activeProductTitles.length ? (
             <div className="client-product-strip-inner">
               <span className="client-product-strip-label">Active products</span>
               <ul className="client-product-strip-list">
@@ -5664,23 +5673,21 @@ export default function ClientDashboard({ user, onSignOut, canEdit, refreshAcces
               companyName={ctx.portfolioCompanyName || user.company}
               nowTick={nowTick}
             />
+          ) : loco && (effectiveTab === 'dashboard' || effectiveTab === 'locations') ? (
+            <>
+              {mainHeader}
+              <LocoManufacturingPortfolio
+                companyName={ctx.portfolioCompanyName || user.company}
+                nowTick={nowTick}
+              />
+            </>
           ) : (
             <>
-              {!(effectiveTab === 'safety' && presetKey === 'aviora') ? (
-                <div className="client-main-header">
-                  <h1 className="client-main-title">{mainTitle}</h1>
-                  <p className="client-main-sub">{mainSub}</p>
-                </div>
-              ) : null}
+              {effectiveTab === 'safety' && presetKey === 'aviora' ? null : mainHeader}
 
               {effectiveTab === 'dashboard' || effectiveTab === 'locations' ? (
                 effectiveTab === 'dashboard' && presetKey === 'aviora' ? (
                   <AvioraConstructionPortfolio
-                    companyName={ctx.portfolioCompanyName || user.company}
-                    nowTick={nowTick}
-                  />
-                ) : loco ? (
-                  <LocoManufacturingPortfolio
                     companyName={ctx.portfolioCompanyName || user.company}
                     nowTick={nowTick}
                   />
@@ -5821,7 +5828,7 @@ export default function ClientDashboard({ user, onSignOut, canEdit, refreshAcces
                 </div>
               ) : null}
 
-              {effectiveTab === 'dashboard' && !loco && !onboard.hidden ? (
+              {effectiveTab === 'dashboard' && !onboard.hidden ? (
                 onboardAllDone ? (
                   <div className="client-onboard-complete">
                     <div>
@@ -5920,7 +5927,7 @@ export default function ClientDashboard({ user, onSignOut, canEdit, refreshAcces
                   </div>
 
                   <div className="client-quick-actions" aria-label="Quick actions">
-                    {QUICK_ACTIONS.filter((a) => !loco || a.id !== 'digest').map((a) => (
+                    {QUICK_ACTIONS.map((a) => (
                       <button
                         key={a.id}
                         type="button"
@@ -5937,7 +5944,7 @@ export default function ClientDashboard({ user, onSignOut, canEdit, refreshAcces
                     <section className="client-priorities" aria-labelledby="pri-title">
                       <div className="client-priorities-head">
                         <h2 id="pri-title" className="client-panel-title">
-                          Today&apos;s priorities{loco && canEdit ? ' (local only)' : ''}
+                          Today&apos;s priorities
                         </h2>
                         <span className="client-panel-badge">{priorities.filter((p) => !p.done).length} open</span>
                       </div>
@@ -6407,28 +6414,32 @@ export default function ClientDashboard({ user, onSignOut, canEdit, refreshAcces
                         <code className="client-account-code">{user.slug}</code>
                       </dd>
                     </div>
-                    <div className="client-account-row">
-                      <dt>Plan</dt>
-                      <dd>
-                        {user.planId && SUBSCRIPTION_PLAN_LABEL[user.planId]
-                          ? SUBSCRIPTION_PLAN_LABEL[user.planId]
-                          : 'No plan on file — contact sales to align billing.'}
-                      </dd>
-                    </div>
-                    <div className="client-account-row">
-                      <dt>Active products</dt>
-                      <dd>
-                        {activeProductTitles.length ? (
-                          <ul className="client-account-product-list">
-                            {activeProductTitles.map((t) => (
-                              <li key={t}>{t}</li>
-                            ))}
-                          </ul>
-                        ) : (
-                          '—'
-                        )}
-                      </dd>
-                    </div>
+                    {!loco ? (
+                      <>
+                        <div className="client-account-row">
+                          <dt>Plan</dt>
+                          <dd>
+                            {user.planId && SUBSCRIPTION_PLAN_LABEL[user.planId]
+                              ? SUBSCRIPTION_PLAN_LABEL[user.planId]
+                              : 'No plan on file — contact sales to align billing.'}
+                          </dd>
+                        </div>
+                        <div className="client-account-row">
+                          <dt>Active products</dt>
+                          <dd>
+                            {activeProductTitles.length ? (
+                              <ul className="client-account-product-list">
+                                {activeProductTitles.map((t) => (
+                                  <li key={t}>{t}</li>
+                                ))}
+                              </ul>
+                            ) : (
+                              '—'
+                            )}
+                          </dd>
+                        </div>
+                      </>
+                    ) : null}
                     <div className="client-account-row">
                       <dt>Member since</dt>
                       <dd>{formatSessionDate(user.createdAt)}</dd>
