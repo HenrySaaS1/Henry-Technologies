@@ -98,7 +98,10 @@ export default function LocoFiles({ scope, user, canEdit, refreshAccess, onSignO
       if (ctrl.signal.aborted || token !== getToken()) return
       setAction(null)
       if (err.status === 401) return onSignOut()
-      if (err.status === 403) await refreshAccess()
+      if (err.status === 403) {
+        setFiles([])
+        await refreshAccess()
+      }
       setError(err instanceof ApiError ? err.message : 'Could not confirm the result. Refresh this folder before trying again.')
     } finally {
       if (job.current === ctrl) {
@@ -160,7 +163,7 @@ export default function LocoFiles({ scope, user, canEdit, refreshAccess, onSignO
   return (
     <section className="loco-files" aria-label="Loco files">
       <div className="lf-head">
-        <div><h1>Files</h1><p>Everyone at Loco can view shared files and all three plant folders.</p></div>
+        <div><h1>Files</h1><p>Only Loco admins can access shared files and plant folders.</p></div>
         {admin && <button className="lf-primary" disabled={!canEdit || !!busy} onClick={() => setAction({mode:'Upload'})}>+ Upload file</button>}
       </div>
       <nav aria-label="File folders" className="lf-folders">

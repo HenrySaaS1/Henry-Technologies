@@ -11,7 +11,7 @@ const errors = {
   FILE_RATE_LIMIT: 'File service is busy. Please try again shortly.',
   FILES_NOT_CONFIGURED: 'Storage has not been connected. Contact HENRY.',
   FILES_UNAVAILABLE: 'Storage is unavailable. Try refreshing this folder in a moment.',
-  LOCO_ADMIN_REQUIRED: 'Only a current Loco admin can make this change.',
+  LOCO_ADMIN_REQUIRED: 'Only Loco admins can access files.',
 }
 
 // Send binary bodies exactly once. Never retry a mutation against a fallback host.

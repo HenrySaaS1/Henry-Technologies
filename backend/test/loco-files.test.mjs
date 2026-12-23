@@ -49,7 +49,7 @@ async function api(t, container) {
     if (bytes) headers['Content-Type'] = 'application/octet-stream'
     if (etag) headers['If-Match'] = etag
     const res = await fetch(url + path, {method,headers,body:bytes})
-    const result = res.status === 204 ? null : res.headers.get('content-type')?.includes('json')
+    const result = method === 'HEAD' || res.status === 204 ? null : res.headers.get('content-type')?.includes('json')
       ? await res.json() : Buffer.from(await res.arrayBuffer())
     assert.equal(res.status,status,method+' '+path+' expected '+status+' got '+res.status+' '+(result?.code || ''))
     return result
@@ -57,20 +57,32 @@ async function api(t, container) {
   return {call,account}
 }
 
-test('authentication and write checks run before storage', async t => {
+test('authentication and workspace checks run before storage', async t => {
   const {call,account} = await api(t,null)
   await call('shared',401,'GET',{token:''})
   await call('shared',503)
   account.slug='aviora'
   await call('shared',403)
   account.slug='loco'
-  account.role='USER'
-  for(const method of ['POST','PUT','DELETE']) {
-    const path=method==='POST'?'shared':'shared/'+'a'.repeat(64)
-    assert.equal((await call(path,403,method)).code,'LOCO_ADMIN_REQUIRED')
-  }
   account.role='UNKNOWN'
   await call('shared',403)
+})
+
+test('only admins can list, preview, download or change files, even with a known ID', async t => {
+  const {call,account} = await api(t,null)
+  account.role='USER'
+  const denied = {ok:false,code:'LOCO_ADMIN_REQUIRED'}
+  for (const folder of ['shared','northline','greenbelt','riverport']) {
+    const path = folder + '/' + fileId(folder, 'private.pdf')
+    assert.deepEqual(await call(folder,403), denied)
+    assert.deepEqual(await call(folder + '?cursor=test',403), denied)
+    await call(folder,403,'HEAD')
+    await call(path,403,'HEAD')
+    assert.deepEqual(await call(folder,403,'POST'), denied)
+    for (const method of ['GET','PUT','DELETE']) {
+      assert.deepEqual(await call(path,403,method), denied)
+    }
+  }
 })
 
 test('Azurite file lifecycle, concurrent changes, isolation and demotion', {
@@ -99,10 +111,15 @@ test('Azurite file lifecycle, concurrent changes, isolation and demotion', {
     const next=(await call(path,200,'PUT',{name,bytes,etag:file.etag})).file
     await call(path,412,'PUT',{...body,etag:file.etag})
     await call(path,412,'DELETE',{etag:file.etag})
-    account.role='USER'
     assert.deepEqual(await call(path,200,'GET',{etag:next.etag}),bytes)
+    account.role='USER'
+    await call(scope,403)
+    await call(path,403,'GET',{etag:next.etag})
+    await call(path,403,'GET')
+    await call(path,403,'PUT',{name,bytes:pdf,etag:next.etag})
     await call(path,403,'DELETE',{etag:next.etag})
     account.role='ADMIN'
+    assert.deepEqual(await call(path,200,'GET',{etag:next.etag}),bytes)
     await call(path,204,'DELETE',{etag:next.etag})
     await call(path,404)
   }
