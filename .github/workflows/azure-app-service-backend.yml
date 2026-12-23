@@ -4,13 +4,13 @@
 # GitHub → Settings → Secrets and variables → Actions:
 #   AZURE_WEBAPP_NAME              — e.g. henry-api (name of the Web App)
 #   AZURE_WEBAPP_BACKEND_PUBLISH_PROFILE — download from Azure Portal → Web App → Download publish profile
-#   PRODUCTION_DATABASE_URL (optional, main only) — applies Prisma migrations from CI before deploy (Supabase/Azure Postgres)
+#   PRODUCTION_DATABASE_URL (required on main) — use the production API database
 #   PRODUCTION_DIRECT_URL (optional) — required if PRODUCTION_DATABASE_URL is a pooler; Supabase direct db.*:5432 URI
 #
 # App Service → Configuration → Application settings (examples):
 #   DATABASE_URL, JWT_SECRET, CORS_ORIGIN (your Static Web App URL), NODE_ENV=production
 #
-# Migrations run on each cold start via npm run start (prisma migrate deploy).
+# Require a successful migration and role lookup before deploying main to App Service.
 
 name: Azure App Service — backend API
 
@@ -45,21 +45,40 @@ jobs:
         working-directory: backend
         run: npm ci
 
-      # Non-blocking: migrate can fail if secrets/network differ from App Service — deploy must still ship.
-      # Migrations still run on container start (`npm run start`).
-      - name: Prisma migrate deploy (production DB, optional)
-        id: prisma_migrate
-        if: github.ref == 'refs/heads/main'
-        continue-on-error: true
+      - name: Test workspace access rules
         working-directory: backend
+        run: node --test test/loco-rbac.test.mjs
+
+      - name: Migrate production and check the API database
+        if: github.ref == 'refs/heads/main'
+        timeout-minutes: 12
+        working-directory: backend
+        shell: bash
         env:
           DATABASE_URL: ${{ secrets.PRODUCTION_DATABASE_URL }}
           DIRECT_URL: ${{ secrets.PRODUCTION_DIRECT_URL }}
-        run: npm run db:deploy:ci
+        run: |
+          set -euo pipefail
+          if [[ -z "${DATABASE_URL//[[:space:]]/}" ]]; then
+            echo "::error::Set PRODUCTION_DATABASE_URL for the production API database."
+            exit 1
+          fi
+          npm run db:deploy:ci
 
-      - name: Migrate step failed (FYI)
-        if: github.ref == 'refs/heads/main' && steps.prisma_migrate.outcome == 'failure'
-        run: echo "::warning::CI migrate failed — fix PRODUCTION_DATABASE_URL / PRODUCTION_DIRECT_URL (Supabase pooler needs DIRECT), or run workflow \"Prisma migrate deploy (production)\". Continuing with deploy."
+          # Exercise the API connection separately from the direct migration connection.
+          node --input-type=module <<'NODE'
+          import { PrismaClient } from "@prisma/client";
+          const db = new PrismaClient({ log: [] });
+          try {
+            await db.user.findFirst({ select: { id: true, role: true } });
+            console.log("Verified User.role on the API database.");
+          } catch {
+            console.error("::error::Cannot read User.role on the API database. Azure deployment stopped.");
+            process.exitCode = 1;
+          } finally {
+            await db.$disconnect();
+          }
+          NODE
 
       - name: Deploy to Azure Web App
         uses: azure/webapps-deploy@v3
