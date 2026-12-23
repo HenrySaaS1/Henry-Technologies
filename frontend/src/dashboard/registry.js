@@ -7,7 +7,6 @@ const VALID_PRESET_KEYS = new Set([
   "henry10",
   "harland",
   "aviora",
-  "loco",
 ]);
 
 /** Demo accounts seeded in prisma/seed.js — kept here for preset + site filtering. */
@@ -198,11 +197,12 @@ const PRESET_OVERRIDES = {
 };
 
 /**
- * Stored API `dashboardPreset` wins when valid; else legacy inference (slug, demo emails, Harland).
- * @returns {'' | 'henry1' | 'henry3' | 'henry10' | 'harland' | 'aviora'}
+ * Loco requires its exact workspace slug. For other workspaces the stored API `dashboardPreset` wins when valid; else legacy inference (slug, demo emails, Harland).
+ * @returns {'' | 'henry1' | 'henry3' | 'henry10' | 'harland' | 'aviora' | 'loco'}
  */
 export function resolveDashboardPresetKey(user) {
   if (!user || typeof user !== "object") return "";
+  if (user.slug === "loco") return "loco";
   const raw =
     typeof user.dashboardPreset === "string"
       ? user.dashboardPreset.trim().toLowerCase()
@@ -226,10 +226,6 @@ export function resolveDashboardPresetKey(user) {
   if (typeof company === "string" && company.toLowerCase().includes("harland"))
     return "harland";
   if (slugKey === "aviora" || /@aviora\.com$/i.test(norm)) return "aviora";
-  if (slugKey === "loco" || /@locomanufacturing\.com$/i.test(norm))
-    return "loco";
-  if (typeof company === "string" && company.toLowerCase().includes("loco"))
-    return "loco";
   return "";
 }
 
