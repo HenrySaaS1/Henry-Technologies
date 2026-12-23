@@ -68,15 +68,34 @@ jobs:
           # Exercise the API connection separately from the direct migration connection.
           node --input-type=module <<'NODE'
           import { PrismaClient } from "@prisma/client";
-          const db = new PrismaClient({ log: [] });
-          try {
-            await db.user.findFirst({ select: { id: true, role: true } });
-            console.log("Verified User.role on the API database.");
-          } catch {
-            console.error("::error::Cannot read User.role on the API database. Azure deployment stopped.");
-            process.exitCode = 1;
-          } finally {
-            await db.$disconnect();
+          import { setTimeout as wait } from "node:timers/promises";
+          // Only repeat a read-only check on transient connection failures.
+          const delays = [3000, 8000];
+          const transient = new Set(["P1001", "P1002", "P1008", "P1017", "P2024"]);
+          for (let attempt = 0; ; attempt++) {
+            const db = new PrismaClient({ log: [] });
+            let phase = "connect";
+            try {
+              await db.$connect();
+              phase = "read User.role";
+              await db.user.findFirst({ select: { id: true, role: true } });
+              console.log("Verified User.role on the API database.");
+              break;
+            } catch (err) {
+              // Never print a raw driver message, URL, account, or query result.
+              const raw = err?.code ?? err?.errorCode;
+              const code = typeof raw === "string" && /^P[0-9]{4}$/.test(raw) ? raw : "UNKNOWN";
+              const context = "API database check failed (" + phase + ", " + code + ").";
+              if (!transient.has(code) || attempt >= delays.length) {
+                console.error("::error::" + context + " Azure deployment stopped.");
+                process.exitCode = 1;
+                break;
+              }
+              console.warn("::warning::" + context + " Retrying the read-only check.");
+            } finally {
+              await db.$disconnect();
+            }
+            await wait(delays[attempt]);
           }
           NODE
 
