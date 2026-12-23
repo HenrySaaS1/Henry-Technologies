@@ -13,6 +13,7 @@ import henryLogo from './assets/henry-logo.png'
 import { LogoSpreadLine } from './LogoSpreadLine.jsx'
 import { getDashboardContext, resolveDashboardPresetKey } from './dashboard/registry.js'
 import { getToken, isDemoDashboardToken } from './apiClient.js'
+import { canEditLoco } from './mapUserFromApi.js'
 import { pushDashboardAlertsToOdoo, fetchOdooIntegrationStatus, DEFAULT_ODOO_EVENTS_APP_URL, DEFAULT_ODOO_SNAPSHOT_URL } from './dashboard/odooEvents.js'
 import AvioraConstructionPortfolio from './dashboard/AvioraConstructionPortfolio.jsx'
 import LocoManufacturingPortfolio from './dashboard/LocoManufacturingPortfolio.jsx'
@@ -5161,7 +5162,8 @@ export default function ClientDashboard({ user, onSignOut, canEdit, refreshAcces
     Boolean(matchPath({ path: 'plant', end: true }, pathnameForMatch))
   const plantId = new URLSearchParams(location.search).get('plant')
   const plant = LOCO_MANUFACTURING_PLANTS.find(p => p.id === plantId) || LOCO_MANUFACTURING_PLANTS[0]
-  const filesEnabled = loco && (user.role === 'ADMIN' || user.role === 'USER') && !isDemoDashboardToken(getToken())
+  const fileToken = loco ? getToken() : null
+  const filesEnabled = canEditLoco(user, Boolean(fileToken) && !isDemoDashboardToken(fileToken))
   const fileRoute = loco && matchPath('/files/:scope?', pathnameForMatch)
   const fileScope = fileRoute?.params.scope
   const validScope = fileScope === 'shared' || LOCO_MANUFACTURING_PLANTS.some(p => p.id === fileScope)

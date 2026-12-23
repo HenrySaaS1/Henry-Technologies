@@ -23,10 +23,11 @@ export function locoFileRouter({ loadAccount, container = storageClient() }) {
     res.set('Cache-Control', 'private, no-store')
     next()
   }, loadAccount, (req, res, next) => {
-    if (req.account.slug !== 'loco' || req.tenantSlug !== 'loco' || req.get('X-Tenant-Slug') !== 'loco' ||
-        !['USER', 'ADMIN'].includes(req.account.role)) return fail(res, 403, 'LOCO_REQUIRED')
+    if (req.account.slug !== 'loco' || req.tenantSlug !== 'loco' || req.get('X-Tenant-Slug') !== 'loco') {
+      return fail(res, 403, 'LOCO_REQUIRED')
+    }
     next()
-  })
+  }, requireLocoAdmin)
   router.use(rateLimit({
     windowMs: 60000, limit: 120, keyGenerator: req => req.account.id,
     handler: (_req, res) => fail(res, 429, 'FILE_RATE_LIMIT'),
@@ -107,9 +108,9 @@ export function locoFileRouter({ loadAccount, container = storageClient() }) {
 
   // Authorize before buffering and again after receiving the upload, in case the user was demoted.
   const upload = [checkUpload, raw, validate, loadAccount, requireLocoAdmin, save]
-  router.post('/:scope', requireLocoAdmin, openFolder, ...upload)
-  router.put('/:scope/:id', requireLocoAdmin, version, openFolder, ...upload)
-  router.delete('/:scope/:id', requireLocoAdmin, version, openFolder, loadAccount, requireLocoAdmin, async (req, res) => {
+  router.post('/:scope', openFolder, ...upload)
+  router.put('/:scope/:id', version, openFolder, ...upload)
+  router.delete('/:scope/:id', version, openFolder, loadAccount, requireLocoAdmin, async (req, res) => {
     await req.files.remove(req.params.id, req.get('If-Match'))
     console.info('[loco-files]', 'DELETE', req.account.id, req.params.scope, req.params.id)
     res.status(204).end()
