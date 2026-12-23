@@ -1,6 +1,7 @@
 import express from "express";
 import cors from "cors";
-import dotenv from "dotenv";
+import "dotenv/config";
+import { locoProfile, sessionMatches, requireLocoAdmin } from "./lib/locoAccess.js";
 import bcrypt from "bcryptjs";
 import nodemailer from "nodemailer";
 import { Prisma } from "@prisma/client";
@@ -25,7 +26,10 @@ import {
 } from "./lib/odooClient.js";
 import cvImagesRouter from "./lib/cvImages.js";
 
-dotenv.config();
+// dotenv/config loads before authTokens.js captures its secret.
+if (!process.env.JWT_SECRET?.trim() || process.env.JWT_SECRET === "dev-only-change-me") {
+  throw new Error("Set a private JWT_SECRET for this backend before starting it.");
+}
 assertProductionEnv();
 
 const app = express();
@@ -221,6 +225,7 @@ function userToClient(u) {
     email: u.email,
     company: u.company,
     slug: u.slug,
+    ...locoProfile(u),
     dashboardPreset,
     products,
     planId: u.planId,
@@ -367,16 +372,21 @@ app.get("/api/integrations/odoo/status", (_req, res) => {
   });
 });
 
-function allowOdooIntegration(req) {
-  if (readBearerAuth(req)?.userId) return true;
-  // Local preview (auth bypass) has no JWT. Production still requires sign-in.
-  return process.env.NODE_ENV !== "production";
+// Odoo reads and syncs use one shared integration with no company filter.
+// Keep this outside the Loco pilot until those operations are tenant-scoped.
+function allowOdooIntegration(req, res, next) {
+  if (process.env.NODE_ENV !== "production" && !req.headers.authorization && !req.tenantSlug) {
+    return next(); // Existing local preview.
+  }
+  return loadAccount(req, res, () => {
+    if (req.account.slug === "loco") {
+      return res.status(403).json({ ok: false, code: "LOCO_INTEGRATION_DISABLED" });
+    }
+    return next();
+  });
 }
 
-app.get("/api/integrations/odoo/events", async (req, res) => {
-  if (!allowOdooIntegration(req)) {
-    return res.status(401).json({ ok: false, message: "Not signed in." });
-  }
+app.get("/api/integrations/odoo/events", allowOdooIntegration, async (req, res) => {
   if (!isOdooConfigured()) {
     return res
       .status(503)
@@ -397,10 +407,7 @@ app.get("/api/integrations/odoo/events", async (req, res) => {
   }
 });
 
-app.post("/api/integrations/odoo/sync", async (req, res) => {
-  if (!allowOdooIntegration(req)) {
-    return res.status(401).json({ ok: false, message: "Not signed in." });
-  }
+app.post("/api/integrations/odoo/sync", allowOdooIntegration, async (req, res) => {
   if (!isOdooConfigured()) {
     return res
       .status(503)
@@ -428,7 +435,7 @@ app.get("/api/health/ready", async (_req, res) => {
   try {
     await prisma.$queryRaw`SELECT 1`;
     connected = true;
-    await prisma.user.findFirst({ select: { id: true } });
+    await prisma.user.findFirst({ select: { id: true, role: true } });
     return res.json({ ok: true, db: true, schema: true, time });
   } catch (err) {
     console.error("[health/ready] check failed:", err);
@@ -548,6 +555,14 @@ app.post("/api/auth/register", async (req, res) => {
     if (!tenantSlug) {
       const p = normalizeDashboardPreset(presetResolved);
       if (p && VALID_DASHBOARD_PRESETS.has(p)) slug = p;
+    }
+    // Check the resolved workspace too, including sign-ups without a tenant header.
+    if (slug === "loco" || normalizeDashboardPreset(presetResolved) === "loco" ||
+        normalizeDashboardPreset(requestedPreset) === "loco") {
+      return res.status(403).json({
+        ok: false, code: "LOCO_MANAGED_ACCOUNTS",
+        message: "Contact HENRY for a Loco account.",
+      });
     }
     const user = await prisma.user.create({
       data: {
@@ -774,7 +789,7 @@ app.post("/api/auth/login", async (req, res) => {
       userId: user.id,
       message: "logged_in",
     });
-    res.json({ ok: true, token, user: payloadUser });
+    res.set("Cache-Control", "no-store").json({ ok: true, token, user: payloadUser });
   } catch (e) {
     const errName = e instanceof Error ? e.name : "Unknown";
     const errMsg = e instanceof Error ? e.message : String(e);
@@ -847,39 +862,39 @@ app.post("/api/auth/login", async (req, res) => {
   }
 });
 
-app.get("/api/auth/me", async (req, res) => {
-  const auth = readBearerAuth(req);
-  const userId = auth?.userId || null;
-  if (!userId) {
-    return res.status(401).json({ ok: false, message: "Not signed in." });
-  }
-  const tenantSlug = req.tenantSlug || null;
-  try {
-    const user = await prisma.user.findUnique({ where: { id: userId } });
-    if (!user) {
-      return res.status(401).json({ ok: false, message: "Session invalid." });
-    }
-    if (tenantSlug && user.slug !== tenantSlug) {
-      return res.status(401).json({ ok: false, message: "Session invalid." });
-    }
-    res.json({ ok: true, user: userToClient(user) });
-  } catch (e) {
-    console.error(e);
-    res.status(500).json({ ok: false, message: "Could not load profile." });
-  }
-});
-
-app.get("/api/client/onboarding", async (req, res) => {
+// Fetch the current account for every protected operation. A valid JWT
+// identifies a session but cannot preserve a permission after a downgrade.
+async function loadAccount(req, res, next) {
   const auth = readBearerAuth(req);
   if (!auth?.userId) {
     return res.status(401).json({ ok: false, message: "Not signed in." });
   }
-
   try {
     const user = await prisma.user.findUnique({ where: { id: auth.userId } });
-    if (!user) {
+    if (!sessionMatches(user, auth, req.tenantSlug)) {
       return res.status(401).json({ ok: false, message: "Session invalid." });
     }
+    req.account = user;
+    res.set("Cache-Control", "no-store");
+  } catch (err) {
+    console.error("[account] lookup failed", err?.code);
+    return res.status(503).json({ ok: false, message: "Account temporarily unavailable." });
+  }
+  return next();
+}
+
+function checkWorkspaceWrite(req, res, next) {
+  if (req.account.slug === "loco") return requireLocoAdmin(req, res, next);
+  return next(); // Preserve the original policy for other companies.
+}
+
+app.get("/api/auth/me", loadAccount, (req, res) => {
+  res.json({ ok: true, user: userToClient(req.account) });
+});
+
+app.get("/api/client/onboarding", loadAccount, async (req, res) => {
+  try {
+    const user = req.account;
     const data =
       user.onboardingData &&
       typeof user.onboardingData === "object" &&
@@ -899,22 +914,10 @@ app.get("/api/client/onboarding", async (req, res) => {
   }
 });
 
-app.put("/api/client/onboarding", async (req, res) => {
-  const auth = readBearerAuth(req);
-  if (!auth?.userId) {
-    return res.status(401).json({ ok: false, message: "Not signed in." });
-  }
-
+app.put("/api/client/onboarding", loadAccount, checkWorkspaceWrite, async (req, res) => {
   const { data, complete } = req.body || {};
   try {
-    const user = await prisma.user.findUnique({ where: { id: auth.userId } });
-    if (!user) {
-      return res.status(401).json({ ok: false, message: "Session invalid." });
-    }
-    const tenantSlug = req.tenantSlug || null;
-    if (tenantSlug && user.slug !== tenantSlug) {
-      return res.status(401).json({ ok: false, message: "Session invalid." });
-    }
+    const user = req.account;
     const nextData =
       data && typeof data === "object" && !Array.isArray(data)
         ? data
@@ -936,7 +939,10 @@ app.put("/api/client/onboarding", async (req, res) => {
       }
     }
     const next = await prisma.user.update({
-      where: { id: user.id },
+      where: {
+        id: user.id, slug: user.slug,
+        ...(user.slug === "loco" ? { role: "ADMIN" } : {}),
+      },
       data: update,
     });
     return res.json({
