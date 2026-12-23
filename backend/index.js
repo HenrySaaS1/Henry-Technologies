@@ -1,4 +1,5 @@
 import express from "express";
+import { locoFileRouter } from "./lib/locoFiles.js";
 import cors from "cors";
 import "dotenv/config";
 import { locoProfile, sessionMatches, requireLocoAdmin } from "./lib/locoAccess.js";
@@ -118,7 +119,7 @@ app.use(
     },
     credentials: true,
     // Browsers preflight when the client sends `X-Tenant-Slug` (Harland and other white-label hosts).
-    allowedHeaders: ["Content-Type", "Authorization", "X-Tenant-Slug"],
+    allowedHeaders: ["Content-Type", "Authorization", "X-Tenant-Slug", "X-File-Name", "If-Match"],
   }),
 );
 app.use(express.json());
@@ -887,6 +888,8 @@ function checkWorkspaceWrite(req, res, next) {
   if (req.account.slug === "loco") return requireLocoAdmin(req, res, next);
   return next(); // Preserve the original policy for other companies.
 }
+
+app.use("/api/loco/files", locoFileRouter({ loadAccount }));
 
 app.get("/api/auth/me", loadAccount, (req, res) => {
   res.json({ ok: true, user: userToClient(req.account) });
