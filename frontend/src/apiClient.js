@@ -138,20 +138,6 @@ export function isAvioraWorkspaceUser(user) {
   return false;
 }
 
-/** Loco Manufacturing workspace (slug, preset, email, or company name). */
-export function isLocoWorkspaceUser(user) {
-  if (!user || typeof user !== "object") return false;
-  if (user.slug === "loco") return true;
-  if (user.dashboardPreset === "loco") return true;
-  const email =
-    typeof user.email === "string" ? user.email.trim().toLowerCase() : "";
-  if (/@locomanufacturing\.com$/i.test(email)) return true;
-  const company = user.company;
-  if (typeof company === "string" && company.toLowerCase().includes("loco"))
-    return true;
-  return false;
-}
-
 /**
  * Browser URL for Harland on apex / localhost (not on `harland.*` subdomains). Honors Vite `base` / `VITE_BASE_PATH`.
  */
@@ -200,7 +186,9 @@ export function clientDashboardBasename(user) {
   const host = typeof window !== "undefined" ? window.location.hostname : "";
   const onHarlandHost = tenantSlugFromHost(host) === "harland";
   const onAvioraHost = tenantSlugFromHost(host) === "aviora";
-  const onLocoHost = tenantSlugFromHost(host) === "loco";
+  if (user?.slug === "loco") {
+    return tenantSlugFromHost(host) === "loco" ? viteTrim || "/" : locoApexDashboardPath();
+  }
   const useHarlandPath =
     Boolean(user && isHarlandWorkspaceUser(user)) &&
     typeof window !== "undefined" &&
@@ -220,27 +208,21 @@ export function clientDashboardBasename(user) {
     return `${viteTrim}/aviora`;
   }
 
-  const useLocoPath =
-    Boolean(user && isLocoWorkspaceUser(user)) &&
-    typeof window !== "undefined" &&
-    !onLocoHost;
-  if (useLocoPath) {
-    if (!viteTrim) return "/loco";
-    return `${viteTrim}/loco`;
-  }
-
   return viteTrim || undefined;
 }
 
 export function getTenantSlug() {
   if (typeof window === "undefined") return null;
+  // A query parameter must not override a dedicated Loco path or host.
+  const fromPath = tenantSlugFromPathname(window.location.pathname);
+  const host = window.location.hostname;
+  const fromHost = tenantSlugFromHost(host);
+  if (fromPath === "loco" || fromHost === "loco") return "loco";
   const byQuery = new URLSearchParams(window.location.search).get("tenant");
   if (byQuery) return String(byQuery).trim().toLowerCase();
 
-  const fromPath = tenantSlugFromPathname(window.location.pathname);
   if (fromPath) return fromPath;
 
-  const host = window.location.hostname;
   const isLocal =
     host === "localhost" ||
     host === "127.0.0.1" ||
@@ -254,7 +236,6 @@ export function getTenantSlug() {
 
   // Hostname beats build-time VITE_TENANT_SLUG so one SWA build works for goaskhenry.com (no tenant),
   // harland*.goaskhenry.com, and aviora*.goaskhenry.com without sending the wrong X-Tenant-Slug on apex.
-  const fromHost = tenantSlugFromHost(host);
   if (fromHost) return fromHost;
 
   const fromEnv = String(import.meta.env.VITE_TENANT_SLUG || "")

@@ -1400,6 +1400,8 @@ function defaultSitesForPreset(user) {
 function workspaceSitesForUser(user) {
   const requestedCount = parseRequestedLocationCount(user)
   const preset = resolveDashboardPresetKey(user)
+  // Loco uses the plant portfolio. Never resolve a generic building deep link here.
+  if (preset === 'loco') return []
   const defaultSites = defaultSitesForPreset(user)
   if (preset === 'aviora') {
     if (!requestedCount) return defaultSites
@@ -5007,7 +5009,7 @@ function OverviewAiAlertsAside({
   )
 }
 
-export default function ClientDashboard({ user, onSignOut }) {
+export default function ClientDashboard({ user, onSignOut, canEdit }) {
   const location = useLocation()
   const navigate = useNavigate()
 
@@ -5148,12 +5150,19 @@ export default function ClientDashboard({ user, onSignOut }) {
   }, [toast])
 
   const presetKey = resolveDashboardPresetKey(user)
+  const loco = presetKey === 'loco'
+  const accessLabel = user.role === 'ADMIN'
+    ? (canEdit ? 'Admin' : 'Checking access…')
+    : (user.role === 'USER' ? 'User · Read only' : 'Preview · Read only')
   const locoPlantPageActive =
-    presetKey === 'loco' &&
+    loco &&
     Boolean(matchPath({ path: 'plant', end: true }, pathnameForMatch))
   const navItemsForPreset = useMemo(
-    () => NAV_ITEMS.filter((item) => !item.avioraOnly || presetKey === 'aviora'),
-    [presetKey],
+    () => NAV_ITEMS.filter((item) => {
+      if (loco && (item.id === 'users' || item.id === 'maintenance')) return false
+      return !item.avioraOnly || presetKey === 'aviora'
+    }),
+    [presetKey, loco],
   )
   const effectiveTab = presetKey !== 'aviora' && 'safety' === tab ? 'dashboard' : tab
 
@@ -5170,6 +5179,7 @@ export default function ClientDashboard({ user, onSignOut }) {
   const odooSyncedRef = useRef(false)
 
   useEffect(() => {
+    if (loco) return
     let cancelled = false
     fetchOdooIntegrationStatus()
       .then((data) => {
@@ -5184,10 +5194,10 @@ export default function ClientDashboard({ user, onSignOut }) {
     return () => {
       cancelled = true
     }
-  }, [])
+  }, [loco])
 
   useEffect(() => {
-    if (isDemoDashboardToken(getToken())) return undefined
+    if (loco || isDemoDashboardToken(getToken())) return undefined
     let cancelled = false
     const alerts = getDashboardContext(presetKey).alerts
     pushDashboardAlertsToOdoo(alerts, { tenant: presetKey, ackedIds, site: 'US HQ' })
@@ -5202,7 +5212,7 @@ export default function ClientDashboard({ user, onSignOut }) {
     return () => {
       cancelled = true
     }
-  }, [presetKey, ackedIds])
+  }, [presetKey, ackedIds, loco])
 
   const myHenryRecommendations = buildMyHenryRecommendations(user?.onboarding)
   const tenantLockup = ctx.clientBrand?.mode === 'tenant-lockup' ? ctx.clientBrand : null
@@ -5275,11 +5285,13 @@ export default function ClientDashboard({ user, onSignOut }) {
   })
 
   const acknowledgeAlert = (id) => {
+    if (!canEdit) return
     setAckedIds((prev) => new Set([...prev, id]))
-    setToast('Alert acknowledged — status updated in Odoo HENRY Events.')
+    setToast(loco ? 'Alert acknowledged in this view only.' : 'Alert acknowledged — status updated in Odoo HENRY Events.')
   }
 
   const togglePriority = (id) => {
+    if (!canEdit) return
     setPriorities((rows) => rows.map((r) => (r.id === id ? { ...r, done: !r.done } : r)))
   }
 
@@ -5531,10 +5543,16 @@ export default function ClientDashboard({ user, onSignOut }) {
         </button>
       </header>
 
-      {ctx.dashboardTemplate ||
+      {loco || ctx.dashboardTemplate ||
         (user.planId && SUBSCRIPTION_PLAN_LABEL[user.planId]) ||
         activeProductTitles.length ? (
         <div className="client-meta-strip" role="status">
+          {loco ? (
+            <div className="client-plan-pill">
+              <span className="client-product-strip-label">Access</span>
+              <span className={canEdit ? 'loco-access loco-access--admin' : 'loco-access'}>{accessLabel}</span>
+            </div>
+          ) : null}
           {ctx.dashboardTemplate ? (
             <div
               className="client-template-pill"
@@ -5633,7 +5651,7 @@ export default function ClientDashboard({ user, onSignOut }) {
                     companyName={ctx.portfolioCompanyName || user.company}
                     nowTick={nowTick}
                   />
-                ) : effectiveTab === 'dashboard' && presetKey === 'loco' ? (
+                ) : loco ? (
                   <LocoManufacturingPortfolio
                     companyName={ctx.portfolioCompanyName || user.company}
                     nowTick={nowTick}
@@ -5775,7 +5793,7 @@ export default function ClientDashboard({ user, onSignOut }) {
                 </div>
               ) : null}
 
-              {effectiveTab === 'dashboard' && !onboard.hidden ? (
+              {effectiveTab === 'dashboard' && !loco && !onboard.hidden ? (
                 onboardAllDone ? (
                   <div className="client-onboard-complete">
                     <div>
@@ -5874,7 +5892,7 @@ export default function ClientDashboard({ user, onSignOut }) {
                   </div>
 
                   <div className="client-quick-actions" aria-label="Quick actions">
-                    {QUICK_ACTIONS.map((a) => (
+                    {QUICK_ACTIONS.filter((a) => !loco || a.id !== 'digest').map((a) => (
                       <button
                         key={a.id}
                         type="button"
@@ -5891,7 +5909,7 @@ export default function ClientDashboard({ user, onSignOut }) {
                     <section className="client-priorities" aria-labelledby="pri-title">
                       <div className="client-priorities-head">
                         <h2 id="pri-title" className="client-panel-title">
-                          Today&apos;s priorities
+                          Today&apos;s priorities{loco && canEdit ? ' (local only)' : ''}
                         </h2>
                         <span className="client-panel-badge">{priorities.filter((p) => !p.done).length} open</span>
                       </div>
@@ -5901,6 +5919,7 @@ export default function ClientDashboard({ user, onSignOut }) {
                             <button
                               type="button"
                               className={`client-priority-check${p.done ? ' is-done' : ''}`}
+                              disabled={!canEdit}
                               aria-pressed={p.done}
                               onClick={() => togglePriority(p.id)}
                               aria-label={p.done ? 'Mark not done' : 'Mark done'}
@@ -6119,17 +6138,19 @@ export default function ClientDashboard({ user, onSignOut }) {
               {effectiveTab === 'alerts' ? (
                 <div className="client-alerts-panel">
                   <p className="client-alerts-lead">{ctx.alertsLead}</p>
-                  <div className="client-odoo-bar">
-                    <span className="client-odoo-bar-label">
-                      {odooLink.configured ? 'Odoo connected' : 'Odoo'}
-                    </span>
-                    <a className="client-odoo-bar-link" href={odooLink.eventsAppUrl} target="_blank" rel="noreferrer">
-                      Open HENRY Events
-                    </a>
-                    <a className="client-odoo-bar-link" href={odooLink.snapshotUrl} target="_blank" rel="noreferrer">
-                      Open SnapShot site
-                    </a>
-                  </div>
+                  {!loco ? (
+                    <div className="client-odoo-bar">
+                      <span className="client-odoo-bar-label">
+                        {odooLink.configured ? 'Odoo connected' : 'Odoo'}
+                      </span>
+                      <a className="client-odoo-bar-link" href={odooLink.eventsAppUrl} target="_blank" rel="noreferrer">
+                        Open HENRY Events
+                      </a>
+                      <a className="client-odoo-bar-link" href={odooLink.snapshotUrl} target="_blank" rel="noreferrer">
+                        Open SnapShot site
+                      </a>
+                    </div>
+                  ) : null}
                   <div className="client-filter-row" role="toolbar" aria-label="Filter alerts by severity">
                     {(['all', 'high', 'med', 'low']).map((f) => (
                       <button
@@ -6153,9 +6174,11 @@ export default function ClientDashboard({ user, onSignOut }) {
                           <p>{a.detail}</p>
                           <span className="client-alert-when">{a.when}</span>
                         </div>
-                        <button type="button" className="client-alert-ack" onClick={() => acknowledgeAlert(a.id)}>
-                          Acknowledge
-                        </button>
+                        {canEdit ? (
+                          <button type="button" className="client-alert-ack" onClick={() => acknowledgeAlert(a.id)}>
+                            {loco ? 'Acknowledge locally' : 'Acknowledge'}
+                          </button>
+                        ) : null}
                       </li>
                     ))}
                   </ul>
@@ -6203,13 +6226,15 @@ export default function ClientDashboard({ user, onSignOut }) {
                       >
                         Export range
                       </button>
-                      <button
-                        type="button"
-                        className="client-report-export client-report-export--ghost"
-                        onClick={() => setToast('Schedule digest — pick teams and cadence in settings.')}
-                      >
-                        Schedule digest
-                      </button>
+                      {!loco ? (
+                        <button
+                          type="button"
+                          className="client-report-export client-report-export--ghost"
+                          onClick={() => setToast('Schedule digest — pick teams and cadence in settings.')}
+                        >
+                          Schedule digest
+                        </button>
+                      ) : null}
                     </div>
                   </div>
                   <p className="client-text-lead">{ctx.reportsLead}</p>
@@ -6334,6 +6359,12 @@ export default function ClientDashboard({ user, onSignOut }) {
                     </div>
                   </div>
                   <dl className="client-account-dl">
+                    {loco ? (
+                      <div className="client-account-row">
+                        <dt>Access</dt>
+                        <dd>{accessLabel}</dd>
+                      </div>
+                    ) : null}
                     <div className="client-account-row">
                       <dt>Work email</dt>
                       <dd>{user.email}</dd>
@@ -6379,51 +6410,55 @@ export default function ClientDashboard({ user, onSignOut }) {
                       <dd>{formatSessionDate(user.lastLoginAt)}</dd>
                     </div>
                   </dl>
-                  <div className="client-account-actions" aria-label="Account actions">
-                    <button
-                      type="button"
-                      className="client-account-action-card"
-                      onClick={() =>
-                        setToast('Connect Stripe, NetSuite, or your billing portal when you wire payments.')
-                      }
-                    >
-                      <span className="client-account-action-title">Subscription &amp; billing</span>
-                      <span className="client-account-action-desc">Plan, invoices, and payment method</span>
-                    </button>
-                    <button
-                      type="button"
-                      className="client-account-action-card"
-                      onClick={() =>
-                        setToast('Add password reset and MFA here (e.g. email link + TOTP) for production.')
-                      }
-                    >
-                      <span className="client-account-action-title">Security</span>
-                      <span className="client-account-action-desc">Password, sessions, and devices</span>
-                    </button>
-                    <button
-                      type="button"
-                      className="client-account-action-card"
-                      onClick={() =>
-                        setToast('Implementation guide: link your runbook, SCADA tags, and escalation policy.')
-                      }
-                    >
-                      <span className="client-account-action-title">Implementation</span>
-                      <span className="client-account-action-desc">Integrations and go-live checklist</span>
-                    </button>
-                    <button
-                      type="button"
-                      className="client-account-action-card"
-                      onClick={() =>
-                        setToast('API keys & webhooks — rotate secrets and point HENRY at your MES / data warehouse.')
-                      }
-                    >
-                      <span className="client-account-action-title">API &amp; webhooks</span>
-                      <span className="client-account-action-desc">Keys, event subscriptions, rate limits</span>
-                    </button>
-                  </div>
-                  <p className="client-account-foot">
-                    These tiles are ready for your real admin APIs and billing provider.
-                  </p>
+                  {!loco ? (
+                    <>
+                      <div className="client-account-actions" aria-label="Account actions">
+                        <button
+                          type="button"
+                          className="client-account-action-card"
+                          onClick={() =>
+                            setToast('Connect Stripe, NetSuite, or your billing portal when you wire payments.')
+                          }
+                        >
+                          <span className="client-account-action-title">Subscription &amp; billing</span>
+                          <span className="client-account-action-desc">Plan, invoices, and payment method</span>
+                        </button>
+                        <button
+                          type="button"
+                          className="client-account-action-card"
+                          onClick={() =>
+                            setToast('Add password reset and MFA here (e.g. email link + TOTP) for production.')
+                          }
+                        >
+                          <span className="client-account-action-title">Security</span>
+                          <span className="client-account-action-desc">Password, sessions, and devices</span>
+                        </button>
+                        <button
+                          type="button"
+                          className="client-account-action-card"
+                          onClick={() =>
+                            setToast('Implementation guide: link your runbook, SCADA tags, and escalation policy.')
+                          }
+                        >
+                          <span className="client-account-action-title">Implementation</span>
+                          <span className="client-account-action-desc">Integrations and go-live checklist</span>
+                        </button>
+                        <button
+                          type="button"
+                          className="client-account-action-card"
+                          onClick={() =>
+                            setToast('API keys & webhooks — rotate secrets and point HENRY at your MES / data warehouse.')
+                          }
+                        >
+                          <span className="client-account-action-title">API &amp; webhooks</span>
+                          <span className="client-account-action-desc">Keys, event subscriptions, rate limits</span>
+                        </button>
+                      </div>
+                      <p className="client-account-foot">
+                        These tiles are ready for your real admin APIs and billing provider.
+                      </p>
+                    </>
+                  ) : (<p className="client-account-foot">HENRY manages Loco accounts and roles.</p>)}
                 </div>
               ) : null}
 

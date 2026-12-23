@@ -1,8 +1,10 @@
 import { DEFAULT_PRODUCT_IDS } from './productCatalog.js'
 
 /** Normalize `/api/auth/me` and auth responses into client `user` shape. */
-export function mapUserFromApi(user) {
+export function mapUserFromApi(user, tenant = null) {
   if (!user || typeof user.email !== 'string' || !user.email.trim()) return null
+  if (tenant === 'loco' && user.slug !== 'loco') return null
+  if (user.slug === 'loco' && user.role !== 'ADMIN' && user.role !== 'USER') return null
   const company =
     typeof user.company === 'string' && user.company.trim() ? user.company.trim() : 'Workspace'
   const presetRaw = user.dashboardPreset
@@ -13,6 +15,7 @@ export function mapUserFromApi(user) {
     email: user.email.trim().toLowerCase(),
     company,
     slug: typeof user.slug === 'string' ? user.slug : 'generic',
+    ...(user.slug === 'loco' ? { role: user.role } : {}),
     dashboardPreset,
     products:
       Array.isArray(user.products) && user.products.length > 0 ? user.products : DEFAULT_PRODUCT_IDS,
@@ -25,4 +28,13 @@ export function mapUserFromApi(user) {
     onboardingComplete: user.onboardingComplete === true,
     onboarding: user.onboarding && typeof user.onboarding === 'object' ? user.onboarding : null,
   }
+}
+
+// Demo profiles have no server role. Only the backend can authorize a write.
+export function canEditLoco(user, hasRealSession) {
+  return hasRealSession === true && user?.slug === 'loco' && user.role === 'ADMIN'
+}
+
+export function needsWorkspaceSetup(user) {
+  return Boolean(user && !user.onboardingComplete && (user.slug !== 'loco' || user.role === 'ADMIN'))
 }

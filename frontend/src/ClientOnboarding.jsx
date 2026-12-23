@@ -190,11 +190,13 @@ function formToOnboardingPayload(form) {
   }
 }
 
-export default function ClientOnboarding({ user, onComplete, onSignOut }) {
+export default function ClientOnboarding({ user, onComplete, onSignOut, canEdit, refreshAccess }) {
   const [step, setStep] = useState(0)
   const [form, setForm] = useState(() => defaultForm(user))
   const [status, setStatus] = useState('')
   const [loading, setLoading] = useState(true)
+  const [sessionToken] = useState(getToken)
+  const loco = user.slug === 'loco'
   const [saving, setSaving] = useState(false)
 
   useEffect(() => {
@@ -205,13 +207,18 @@ export default function ClientOnboarding({ user, onComplete, onSignOut }) {
         if (cancelled) return
         if (data.completed) {
           const me = await apiJson('/api/auth/me', { method: 'GET' })
-          const u = mapUserFromApi(me.user)
-          if (u) onComplete(u)
+          if (cancelled || getToken() !== sessionToken) return
+          const u = mapUserFromApi(me.user, loco ? 'loco' : null)
+          if (loco && (!me.ok || !u || u.email !== user.email)) await refreshAccess()
+          else if (u) onComplete(u)
           return
         }
         setForm(mergeLoadedForm(data.data, user))
       } catch (e) {
-        if (!cancelled) setStatus(e?.message || 'Could not load your setup status.')
+        if (cancelled || getToken() !== sessionToken) return
+        if (loco && e.status === 401) onSignOut()
+        else if (loco && e.status === 403) await refreshAccess()
+        else setStatus(e?.message || 'Could not load your setup status.')
       } finally {
         if (!cancelled) setLoading(false)
       }
@@ -264,21 +271,32 @@ export default function ClientOnboarding({ user, onComplete, onSignOut }) {
   }
 
   const save = async (complete) => {
+    if (!canEdit || getToken() !== sessionToken) return null
     setSaving(true)
     setStatus('')
     try {
       const res = await apiJson('/api/client/onboarding', {
         method: 'PUT',
         body: { data: formToOnboardingPayload(form), complete },
-        token: getToken(),
+        token: sessionToken,
       })
-      const u = mapUserFromApi(res.user)
+      if (getToken() !== sessionToken) return null
+      const u = mapUserFromApi(res.user, loco ? 'loco' : null)
+      if (loco && (!res.ok || !u || u.email !== user.email || u.role !== 'ADMIN')) {
+        await refreshAccess()
+        return null
+      }
       if (u) {
         if (complete) onComplete(u)
         return u
       }
     } catch (e) {
-      setStatus(e?.message || 'Save failed.')
+      if (getToken() !== sessionToken) return null
+      if (loco && e.status === 401) onSignOut()
+      else if (loco && e.status === 403) {
+        setStatus('Access denied. Checking your current role…')
+        await refreshAccess()
+      } else setStatus(e?.message || 'Save failed.')
     } finally {
       setSaving(false)
     }
@@ -706,11 +724,11 @@ export default function ClientOnboarding({ user, onComplete, onSignOut }) {
             Back
           </button>
           {step < STEPS.length - 1 ? (
-            <button type="button" className="onboarding-btn-primary" onClick={goNext} disabled={saving}>
+            <button type="button" className="onboarding-btn-primary" onClick={goNext} disabled={saving || !canEdit}>
               {saving ? 'Saving…' : 'Continue'}
             </button>
           ) : (
-            <button type="button" className="onboarding-btn-primary" onClick={finish} disabled={saving}>
+            <button type="button" className="onboarding-btn-primary" onClick={finish} disabled={saving || !canEdit}>
               {saving ? 'Finishing…' : 'Finish & open workspace'}
             </button>
           )}

@@ -22,6 +22,7 @@ function NavPricingMenuLink() {
 }
 
 function SiteHeader({
+  allowSignup = true,
   currentUser,
   mobileMenuOpen,
   setMobileMenuOpen,
@@ -98,15 +99,17 @@ function SiteHeader({
               </button>
             ) : (
               <>
-                <button
-                  type="button"
-                  className="btn-signin-nav"
-                  onClick={() =>
-                    openAuthFromAnyPage('signup')
-                  }
-                >
-                  Sign Up
-                </button>
+                {allowSignup ? (
+                  <button
+                    type="button"
+                    className="btn-signin-nav"
+                    onClick={() =>
+                      openAuthFromAnyPage('signup')
+                    }
+                  >
+                    Sign Up
+                  </button>
+                ) : null}
 
                 <button
                   type="button"

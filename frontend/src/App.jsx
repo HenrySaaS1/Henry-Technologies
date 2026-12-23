@@ -20,7 +20,8 @@ import RequestDemoSection from './components/RequestDemoSection.jsx'
 import RequestDemoIntroSection from './components/RequestDemoIntroSection.jsx'
 
 import { DEFAULT_PRODUCT_IDS } from './productCatalog.js'
-import { mapUserFromApi } from './mapUserFromApi.js'
+import { mapUserFromApi, needsWorkspaceSetup } from './mapUserFromApi.js'
+import { useLocoAccess } from './useLocoAccess.js'
 import { AUTH_BYPASS, bypassDemoUser } from './authBypass.js'
 import {
   ApiError,
@@ -368,12 +369,15 @@ function App() {
   const [currentUser, setCurrentUser] = useState(() => (AUTH_BYPASS ? bypassDemoUser() : null))
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
   const tenantSlug = getTenantSlug()
+  const locoTenant = tenantSlug === 'loco'
+  const needsSetup = needsWorkspaceSetup(currentUser)
+  const { canEdit, refreshAccess } = useLocoAccess(currentUser, setCurrentUser)
   const tenantLabel =
     tenantSlug === 'harland'
       ? 'Harland Medical Systems'
       : tenantSlug === 'aviora'
         ? 'Aviora Construction'
-        : null
+        : locoTenant ? 'Loco Manufacturing Inc.' : null
 
   useLayoutEffect(() => {
     if (!isProductsPage || typeof window === 'undefined') return undefined
@@ -453,7 +457,8 @@ function App() {
         if (!tokenSnapshot) return
 
         if (isDemoDashboardToken(tokenSnapshot)) {
-          setCurrentUser(dashboardDemoUser(readPersistedDemoPresetKey()))
+          const preview = dashboardDemoUser(readPersistedDemoPresetKey())
+          if (!locoTenant || preview.slug === 'loco') setCurrentUser(preview)
           return
         }
 
@@ -462,8 +467,9 @@ function App() {
           if (ac.signal.aborted) return
           // Ignore stale responses if the user signed in/out while this request was in flight
           if (getToken() !== tokenSnapshot) return
-          const u = mapUserFromApi(data.user)
+          const u = data.ok === true && mapUserFromApi(data.user, tenantSlug)
           if (u) setCurrentUser(u)
+          else clearAuth()
         } catch (e) {
           if (ac.signal.aborted || e?.name === 'AbortError') return
           if (getToken() === tokenSnapshot) clearAuth()
@@ -471,10 +477,10 @@ function App() {
       })()
 
     return () => ac.abort()
-  }, [])
+  }, [locoTenant, tenantSlug])
 
   /**
-   * After sign-in, normalize apex URL to the workspace path: `/harland` (Harland) or `/aviora` (Aviora).
+   * After sign-in, normalize the apex URL to the tenant dashboard or setup route.
    * Harland subdomain hosts keep the root URL (no `/harland` prefix).
    */
   useEffect(() => {
@@ -487,6 +493,15 @@ function App() {
     const path = window.location.pathname.replace(/\/+$/, '') || '/'
     const allow = (p) => path === p || path.startsWith(`${p}/`)
     if (path === '/videos') return
+    if (currentUser.slug === 'loco') {
+      const base = clientDashboardBasename(currentUser)
+      if (needsSetup && !isOnboardingPage && !isPublicSubpage && !isRobotTrainingTestPage && path !== '/test') {
+        window.location.replace(base === '/' ? '/onboarding' : base + '/onboarding')
+      } else if (!needsSetup && (isOnboardingPage || (path === '/' && base !== '/'))) {
+        window.location.replace(base)
+      }
+      return
+    }
     if (allow('/onboarding') || allow('/pricing') || allow('/products') || allow('/case-studies')) return
 
     const harlandUser = isHarlandWorkspaceUser(currentUser)
@@ -506,10 +521,10 @@ function App() {
         window.location.replace(avioraApexDashboardPath())
       }
     }
-  }, [currentUser])
+  }, [currentUser, needsSetup, isOnboardingPage, isPublicSubpage, isRobotTrainingTestPage])
 
   useEffect(() => {
-    if (AUTH_BYPASS) return
+    if (AUTH_BYPASS || currentUser?.slug === 'loco') return
     if (!currentUser || currentUser.onboardingComplete) return
     if (typeof window === 'undefined') return
     const path = window.location.pathname
@@ -528,7 +543,7 @@ function App() {
     setCurrentUser(null)
     if (typeof window !== 'undefined') {
       const p = window.location.pathname.replace(/\/+$/, '') || '/'
-      if (p === '/harland' || p.startsWith('/harland/') || p === '/aviora' || p.startsWith('/aviora/')) {
+      if (p === '/loco' || p.startsWith('/loco/') || p === '/harland' || p.startsWith('/harland/') || p === '/aviora' || p.startsWith('/aviora/')) {
         window.location.replace('/')
       }
     }
@@ -631,7 +646,7 @@ function App() {
   }
 
   const enterDashboardDemo = (preset) => {
-    if (!dashboardDemoShortcutsVisible()) return
+    if (!dashboardDemoShortcutsVisible() || (locoTenant && preset !== 'loco')) return
     if (!activateDashboardDemo(preset)) return
     setCurrentUser(dashboardDemoUser(readPersistedDemoPresetKey()))
     closeSignupModal()
@@ -642,7 +657,7 @@ function App() {
     <div className="signup-dashboard-demos" role="group" aria-label="Demo workspaces">
       <p className="signup-dashboard-demos-intro">Browse previews without signing in — data is illustrative only.</p>
       <div className="signup-dashboard-demos-actions">
-        {DASHBOARD_DEMO_PRESETS_ORDER.map(([preset, label]) => (
+        {DASHBOARD_DEMO_PRESETS_ORDER.filter(([key]) => !locoTenant || key === 'loco').map(([preset, label]) => (
           <button key={preset} type="button" className="signup-demo-dash-btn" onClick={() => enterDashboardDemo(preset)}>
             {label}
           </button>
@@ -682,6 +697,7 @@ function App() {
   }
 
   const openAuthModal = (mode = 'signup', options = {}) => {
+    if (locoTenant) mode = 'signin'
     setAuthMode(mode)
     setSignupStatus('')
     setSignupStep(0)
@@ -746,10 +762,11 @@ function App() {
     params.delete('auth')
     const next = `${window.location.pathname}${params.toString() ? `?${params.toString()}` : ''}${window.location.hash || ''}`
     window.history.replaceState({}, '', next || '/')
-  }, [isPublicSubpage])
+  }, [isPublicSubpage, locoTenant])
 
   const submitSignup = async (event) => {
     event.preventDefault()
+    if (locoTenant) return
     setSignupStatus('')
     if (signupStep === 0) {
       if (
@@ -868,13 +885,13 @@ function App() {
         body,
         token: null,
       })
-      setToken(data.token)
       const u = mapUserFromApi(data.user)
-      if (!u) {
+      if (!u || u.slug === 'loco') {
         setSignupStatus('Account created but profile could not be loaded. Try Sign In.')
         setAuthMode('signin')
         return
       }
+      setToken(data.token)
       setCurrentUser(u)
       closeSignupModal()
       if (typeof window !== 'undefined' && !u.onboardingComplete) {
@@ -902,12 +919,12 @@ function App() {
         body: { email: emailKey, password: signupForm.password },
         token: null,
       })
-      setToken(data.token)
-      const u = mapUserFromApi(data.user)
-      if (!u) {
+      const u = data.ok === true && mapUserFromApi(data.user, tenantSlug)
+      if (!u || typeof data.token !== 'string' || !data.token.trim() || isDemoDashboardToken(data.token)) {
         setSignupStatus('Signed in but profile could not be loaded. Please try again.')
         return
       }
+      setToken(data.token)
       setCurrentUser(u)
       closeSignupModal()
     } catch (e) {
@@ -1004,14 +1021,20 @@ function App() {
     return <ComputerVisionTestPage />
   }
 
-  if (currentUser && isOnboardingPage && !currentUser.onboardingComplete) {
+  if (needsSetup && isOnboardingPage) {
     return (
       <div className="page page--onboarding">
         <ClientOnboarding
+          canEdit={canEdit}
+          refreshAccess={refreshAccess}
           user={currentUser}
           onComplete={(u) => {
             setCurrentUser(u)
             if (typeof window !== 'undefined') {
+              if (u.slug === 'loco') {
+                window.location.replace(clientDashboardBasename(u))
+                return
+              }
               const host = window.location.hostname
               const apexHarland = isHarlandWorkspaceUser(u) && !isHarlandTenantHostname(host)
               const apexAviora = isAvioraWorkspaceUser(u) && !isAvioraTenantHostname(host)
@@ -1026,7 +1049,7 @@ function App() {
     )
   }
 
-  if (currentUser && !currentUser.onboardingComplete) {
+  if (needsSetup && !(currentUser.slug === 'loco' && isPublicSubpage)) {
     return (
       <div className="page page--onboarding-wait" aria-live="polite">
         <p className="onboarding-wait-text">Opening workspace setup…</p>
@@ -1043,13 +1066,13 @@ function App() {
   const isDashboardPage =
     currentUser &&
     dashboardBase &&
-    (currentPath === dashboardBase || currentPath.startsWith(`${dashboardBase}/`))
+    (dashboardBase === '/' || currentPath === dashboardBase || currentPath.startsWith(`${dashboardBase}/`))
 
   if (isDashboardPage && !isOnboardingPage && !isPublicSubpage) {
     return (
       <BrowserRouter basename={dashboardBase}>
         <div className="page page--client">
-          <ClientDashboard key={currentUser.email} user={currentUser} onSignOut={signOut} />
+          <ClientDashboard canEdit={canEdit} key={currentUser.email} user={currentUser} onSignOut={signOut} />
         </div>
       </BrowserRouter>
     )
@@ -1060,6 +1083,7 @@ function App() {
       <div className="page">
 
         <SiteHeader
+          allowSignup={!locoTenant}
           currentUser={currentUser}
           mobileMenuOpen={mobileMenuOpen}
           setMobileMenuOpen={setMobileMenuOpen}
@@ -1081,6 +1105,7 @@ function App() {
     return (
       <div className="page">
         <SiteHeader
+          allowSignup={!locoTenant}
           currentUser={currentUser}
           mobileMenuOpen={mobileMenuOpen}
           setMobileMenuOpen={setMobileMenuOpen}
@@ -1112,6 +1137,7 @@ function App() {
     return (
       <div className="page page-case-studies">
         <SiteHeader
+          allowSignup={!locoTenant}
           currentUser={currentUser}
           mobileMenuOpen={mobileMenuOpen}
           setMobileMenuOpen={setMobileMenuOpen}
@@ -1148,6 +1174,7 @@ function App() {
   return (
     <div className="page">
       <SiteHeader
+        allowSignup={!locoTenant}
         currentUser={currentUser}
         mobileMenuOpen={mobileMenuOpen}
         setMobileMenuOpen={setMobileMenuOpen}
@@ -1193,53 +1220,55 @@ function App() {
                 <div
                   className={`signup-glass${authMode === 'signin' ? ' signup-glass--signin' : ' signup-glass--signup'}`}
                 >
-                  <div className="signup-auth-switch">
-                    <button
-                      type="button"
-                      className={authMode === 'signup' ? 'active' : ''}
-                      onClick={() => {
-                        setAuthMode('signup')
-                        setSignupStatus('')
-                        setSignupFromPlan(null)
-                        setForgotPasswordHelpOpen(false)
-                        setSignupStep(0)
-                        setSignupForm({
-                          name: '',
-                          phoneCountryCode: '+1',
-                          phone: '',
-                          companyName: '',
-                          website: '',
-                          country: '',
-                          email: '',
-                          password: '',
-                          confirmPassword: '',
-                          industry: '',
-                          locationCount: '',
-                          facilityType: '',
-                          monitorAreas: [],
-                          setupStructure: '',
-                          operationSize: '',
-                          primaryGoal: '',
-                          insightFrequency: '',
-                          sampleUploadNames: [],
-                        })
-                      }}
-                    >
-                      Sign Up
-                    </button>
-                    <button
-                      type="button"
-                      className={authMode === 'signin' ? 'active' : ''}
-                      onClick={() => {
-                        setAuthMode('signin')
-                        setSignupStatus('')
-                        setSignupFromPlan(null)
-                        setForgotPasswordHelpOpen(false)
-                      }}
-                    >
-                      Sign In
-                    </button>
-                  </div>
+                  {!locoTenant ? (
+                    <div className="signup-auth-switch">
+                      <button
+                        type="button"
+                        className={authMode === 'signup' ? 'active' : ''}
+                        onClick={() => {
+                          setAuthMode('signup')
+                          setSignupStatus('')
+                          setSignupFromPlan(null)
+                          setForgotPasswordHelpOpen(false)
+                          setSignupStep(0)
+                          setSignupForm({
+                            name: '',
+                            phoneCountryCode: '+1',
+                            phone: '',
+                            companyName: '',
+                            website: '',
+                            country: '',
+                            email: '',
+                            password: '',
+                            confirmPassword: '',
+                            industry: '',
+                            locationCount: '',
+                            facilityType: '',
+                            monitorAreas: [],
+                            setupStructure: '',
+                            operationSize: '',
+                            primaryGoal: '',
+                            insightFrequency: '',
+                            sampleUploadNames: [],
+                          })
+                        }}
+                      >
+                        Sign Up
+                      </button>
+                      <button
+                        type="button"
+                        className={authMode === 'signin' ? 'active' : ''}
+                        onClick={() => {
+                          setAuthMode('signin')
+                          setSignupStatus('')
+                          setSignupFromPlan(null)
+                          setForgotPasswordHelpOpen(false)
+                        }}
+                      >
+                        Sign In
+                      </button>
+                    </div>
+                  ) : null}
                   {authMode === 'signup' ? (
                     <>
                       {tenantLabel ? (
@@ -1793,7 +1822,9 @@ function App() {
                       <div className="signup-signin-badge">Secure sign in</div>
                       <h3 id="signin-title">Welcome Back</h3>
                       <p className="signup-glass-hint">
-                        Enter the same email and password you used when you created your HENRY account.
+                        {locoTenant
+                          ? 'Sign in with your HENRY-issued Loco account. Contact HENRY if you need access.'
+                          : 'Enter the same email and password you used when you created your HENRY account.'}
                       </p>
                       <form className="signup-form-new" onSubmit={submitSignIn}>
                         <label className="signup-field">
@@ -1858,30 +1889,34 @@ function App() {
                         <button type="submit" className="btn-start-monitoring">
                           Sign In
                         </button>
-                        <div className="signup-or">
-                          <span>or</span>
-                        </div>
-                        <button type="button" className="btn-google" onClick={continueWithGoogle}>
-                          <svg className="google-g" width="18" height="18" viewBox="0 0 24 24">
-                            <path
-                              fill="#4285F4"
-                              d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"
-                            />
-                            <path
-                              fill="#34A853"
-                              d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"
-                            />
-                            <path
-                              fill="#FBBC05"
-                              d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z"
-                            />
-                            <path
-                              fill="#EA4335"
-                              d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"
-                            />
-                          </svg>
-                          Continue with Google
-                        </button>
+                        {!locoTenant ? (
+                          <>
+                            <div className="signup-or">
+                              <span>or</span>
+                            </div>
+                            <button type="button" className="btn-google" onClick={continueWithGoogle}>
+                              <svg className="google-g" width="18" height="18" viewBox="0 0 24 24">
+                                <path
+                                  fill="#4285F4"
+                                  d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"
+                                />
+                                <path
+                                  fill="#34A853"
+                                  d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"
+                                />
+                                <path
+                                  fill="#FBBC05"
+                                  d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z"
+                                />
+                                <path
+                                  fill="#EA4335"
+                                  d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"
+                                />
+                              </svg>
+                              Continue with Google
+                            </button>
+                          </>
+                        ) : null}
                         <button type="button" className="signup-bailout" onClick={backToHomeFromSignup}>
                           Maybe later — Back to Home
                         </button>
