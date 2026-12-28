@@ -23,7 +23,7 @@ test('only dedicated private storage and explicit Loco scopes', async () => {
   assert.equal(storageClient({}), null)
   assert.equal(storageClient({ LOCO_FILES_MODE: 'azurite', NODE_ENV: 'production' }), null)
   assert.equal(storageClient({ LOCO_FILES_MODE: 'azurite', WEBSITE_SITE_NAME: 'test' }), null)
-  assert.throws(() => workspaceStore({}, 'harland','shared'))
+  assert.throws(() => workspaceStore({}, 'harland','northline'))
   assert.throws(() => workspaceStore({}, 'loco','../'))
   assert.notEqual(fileId('northline','x.pdf'),fileId('greenbelt','x.pdf'))
   await assert.rejects(workspaceStore({getProperties: async () => ({blobPublicAccess:'blob'})},'loco','shared').check())

@@ -1,12 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { apiJson, clearAuth, getToken, isDemoDashboardToken } from './apiClient.js'
-import { canEditLoco, mapUserFromApi } from './mapUserFromApi.js'
+import { canEditWorkspace, managedWorkspace, mapUserFromApi } from './mapUserFromApi.js'
 
 // Keep the role in memory. Never transfer privileges across accounts or tabs.
 export function useLocoAccess(user, setUser) {
-  const loco = user?.slug === 'loco'
-  const email = loco ? user.email : null
-  const token = loco ? getToken() : null
+  const scope = managedWorkspace(user?.slug) ? user.slug : null
+  const email = scope ? user.email : null
+  const token = scope ? getToken() : null
   const real = Boolean(token && !isDemoDashboardToken(token))
   const pending = useRef(null)
   const [checking, setChecking] = useState(false)
@@ -20,8 +20,8 @@ export function useLocoAccess(user, setUser) {
     try {
       const data = await apiJson('/api/auth/me', { token, signal: request.signal })
       if (request.signal.aborted || token !== getToken()) return
-      const next = data.ok === true && mapUserFromApi(data.user, 'loco')
-      if (!next || next.email !== email) throw new Error('Invalid Loco session')
+      const next = data.ok === true && mapUserFromApi(data.user, scope)
+      if (!next || next.email !== email) throw new Error('Invalid company session')
       setUser(next)
     } catch {
       if (request.signal.aborted || token !== getToken()) return
@@ -34,10 +34,10 @@ export function useLocoAccess(user, setUser) {
         setChecking(false)
       }
     }
-  }, [email, real, token, setUser])
+  }, [email, real, token, setUser, scope])
 
   useEffect(() => {
-    if (!loco) return
+    if (!scope) return
     const onStorage = () => {
       if (getToken() !== token) setUser(null)
     }
@@ -53,7 +53,7 @@ export function useLocoAccess(user, setUser) {
       window.removeEventListener('focus', refreshAccess)
       window.removeEventListener('pageshow', onShow)
     }
-  }, [loco, refreshAccess, setUser, token])
+  }, [scope, refreshAccess, setUser, token])
 
-  return { canEdit: !loco || (!checking && canEditLoco(user, real)), refreshAccess }
+  return { canEdit: !scope || (!checking && canEditWorkspace(user, real)), refreshAccess }
 }

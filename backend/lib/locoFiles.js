@@ -1,8 +1,8 @@
 import express from 'express'
 import { rateLimit } from 'express-rate-limit'
-import { requireLocoAdmin } from './locoAccess.js'
+import { requireWorkspaceAdmin, validScope } from './workspaceAccess.js'
 import { fileInfo, matchesFile, maxBytes } from './locoFileTypes.js'
-import { fileId, folders, storageClient, validId, workspaceStore } from './locoBlobStore.js'
+import { fileId, storageClient, validId, workspaceStore } from './locoBlobStore.js'
 
 const fail = (res, status, code) => res.status(status).json({ ok: false, code })
 const raw = express.raw({ type: 'application/octet-stream', limit: maxBytes, inflate: false })
@@ -16,26 +16,30 @@ function uploadName(req) {
   }
 }
 
-export function locoFileRouter({ loadAccount, container = storageClient() }) {
+export function locoFileRouter({ loadAccount, slug = 'loco', container = storageClient(process.env, slug) }) {
+  const admin = requireWorkspaceAdmin(slug)
   const router = express.Router()
   let active = 0
   router.use((req, res, next) => {
     res.set('Cache-Control', 'private, no-store')
     next()
   }, loadAccount, (req, res, next) => {
-    if (req.account.slug !== 'loco' || req.tenantSlug !== 'loco' || req.get('X-Tenant-Slug') !== 'loco') {
-      return fail(res, 403, 'LOCO_REQUIRED')
+    if (req.account.slug !== slug || req.tenantSlug !== slug || req.get('X-Tenant-Slug') !== slug) {
+      return fail(res, 403, slug.toUpperCase() + '_REQUIRED')
     }
     next()
-  }, requireLocoAdmin)
+  }, admin)
   router.use(rateLimit({
     windowMs: 60000, limit: 120, keyGenerator: req => req.account.id,
     handler: (_req, res) => fail(res, 429, 'FILE_RATE_LIMIT'),
   }))
 
   async function openFolder(req, res, next) {
+    // Account lookup can finish after a folder change closed the connection.
+    // In that case the close event has already fired, so never reserve a slot.
+    if (res.destroyed || res.closed || res.writableEnded || req.socket.destroyed) return
     const { scope, id } = req.params
-    if (!folders.includes(scope) || (id !== undefined && !validId.test(id))) {
+    if (!validScope(slug, scope) || (id !== undefined && !validId.test(id))) {
       return fail(res, 404, 'FILE_NOT_FOUND')
     }
     if (!container) return fail(res, 503, 'FILES_NOT_CONFIGURED')
@@ -48,8 +52,9 @@ export function locoFileRouter({ loadAccount, container = storageClient() }) {
     }
     res.once('finish', release)
     res.once('close', release)
-    req.files = workspaceStore(container, req.account.slug, scope)
+    req.files = workspaceStore(container, slug, scope)
     await req.files.check()
+    if (released) return
     req.filesChecked = true
     next()
   }
@@ -102,17 +107,17 @@ export function locoFileRouter({ loadAccount, container = storageClient() }) {
   async function save(req, res) {
     const replace = req.method === 'PUT'
     const file = await req.files.save(req.fileInfo, req.body, req.account.id, replace ? req.get('If-Match') : null)
-    console.info('[loco-files]', req.method, req.account.id, file.scope, file.id)
+    console.info('[' + slug + '-files]', req.method, req.account.id, file.scope, file.id)
     res.status(replace ? 200 : 201).json({ ok: true, file })
   }
 
   // Authorize before buffering and again after receiving the upload, in case the user was demoted.
-  const upload = [checkUpload, raw, validate, loadAccount, requireLocoAdmin, save]
+  const upload = [checkUpload, raw, validate, loadAccount, admin, save]
   router.post('/:scope', openFolder, ...upload)
   router.put('/:scope/:id', version, openFolder, ...upload)
-  router.delete('/:scope/:id', version, openFolder, loadAccount, requireLocoAdmin, async (req, res) => {
+  router.delete('/:scope/:id', version, openFolder, loadAccount, admin, async (req, res) => {
     await req.files.remove(req.params.id, req.get('If-Match'))
-    console.info('[loco-files]', 'DELETE', req.account.id, req.params.scope, req.params.id)
+    console.info('[' + slug + '-files]', 'DELETE', req.account.id, req.params.scope, req.params.id)
     res.status(204).end()
   })
 

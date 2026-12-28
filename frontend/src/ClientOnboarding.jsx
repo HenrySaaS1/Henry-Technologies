@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback } from 'react'
 import { apiJson, getToken } from './apiClient.js'
-import { mapUserFromApi } from './mapUserFromApi.js'
+import { mapUserFromApi, managedWorkspace } from './mapUserFromApi.js'
 import henryLogo from './assets/henry-logo.png'
 
 const STEPS = [
@@ -196,7 +196,7 @@ export default function ClientOnboarding({ user, onComplete, onSignOut, canEdit,
   const [status, setStatus] = useState('')
   const [loading, setLoading] = useState(true)
   const [sessionToken] = useState(getToken)
-  const loco = user.slug === 'loco'
+  const managed = managedWorkspace(user.slug)
   const [saving, setSaving] = useState(false)
 
   useEffect(() => {
@@ -208,16 +208,16 @@ export default function ClientOnboarding({ user, onComplete, onSignOut, canEdit,
         if (data.completed) {
           const me = await apiJson('/api/auth/me', { method: 'GET' })
           if (cancelled || getToken() !== sessionToken) return
-          const u = mapUserFromApi(me.user, loco ? 'loco' : null)
-          if (loco && (!me.ok || !u || u.email !== user.email)) await refreshAccess()
+          const u = mapUserFromApi(me.user, managed ? user.slug : null)
+          if (managed && (!me.ok || !u || u.email !== user.email)) await refreshAccess()
           else if (u) onComplete(u)
           return
         }
         setForm(mergeLoadedForm(data.data, user))
       } catch (e) {
         if (cancelled || getToken() !== sessionToken) return
-        if (loco && e.status === 401) onSignOut()
-        else if (loco && e.status === 403) await refreshAccess()
+        if (managed && e.status === 401) onSignOut()
+        else if (managed && e.status === 403) await refreshAccess()
         else setStatus(e?.message || 'Could not load your setup status.')
       } finally {
         if (!cancelled) setLoading(false)
@@ -281,8 +281,8 @@ export default function ClientOnboarding({ user, onComplete, onSignOut, canEdit,
         token: sessionToken,
       })
       if (getToken() !== sessionToken) return null
-      const u = mapUserFromApi(res.user, loco ? 'loco' : null)
-      if (loco && (!res.ok || !u || u.email !== user.email || u.role !== 'ADMIN')) {
+      const u = mapUserFromApi(res.user, managed ? user.slug : null)
+      if (managed && (!res.ok || !u || u.email !== user.email || u.role !== 'ADMIN')) {
         await refreshAccess()
         return null
       }
@@ -292,8 +292,8 @@ export default function ClientOnboarding({ user, onComplete, onSignOut, canEdit,
       }
     } catch (e) {
       if (getToken() !== sessionToken) return null
-      if (loco && e.status === 401) onSignOut()
-      else if (loco && e.status === 403) {
+      if (managed && e.status === 401) onSignOut()
+      else if (managed && e.status === 403) {
         setStatus('Access denied. Checking your current role…')
         await refreshAccess()
       } else setStatus(e?.message || 'Save failed.')

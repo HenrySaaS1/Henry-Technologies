@@ -13,7 +13,8 @@ import henryLogo from './assets/henry-logo.png'
 import { LogoSpreadLine } from './LogoSpreadLine.jsx'
 import { getDashboardContext, resolveDashboardPresetKey } from './dashboard/registry.js'
 import { getToken, isDemoDashboardToken } from './apiClient.js'
-import { canEditLoco } from './mapUserFromApi.js'
+import { companyFolders } from './dashboard/companyFolders.js'
+import { managedWorkspace, canEditWorkspace } from './mapUserFromApi.js'
 import { pushDashboardAlertsToOdoo, fetchOdooIntegrationStatus, DEFAULT_ODOO_EVENTS_APP_URL, DEFAULT_ODOO_SNAPSHOT_URL } from './dashboard/odooEvents.js'
 import AvioraConstructionPortfolio from './dashboard/AvioraConstructionPortfolio.jsx'
 import LocoManufacturingPortfolio from './dashboard/LocoManufacturingPortfolio.jsx'
@@ -4941,7 +4942,7 @@ function OverviewAiAlertsAside({
                     <strong>{a.title}</strong>
                     <span className="client-site-fp-inset-ack-when">{a.when}</span>
                   </div>
-                  <button type="button" className="client-alert-ack" onClick={() => onAcknowledge(a.id)}>
+                  <button type="button" className="client-alert-ack" hidden={!onAcknowledge} disabled={!onAcknowledge} onClick={() => onAcknowledge(a.id)}>
                     Ack
                   </button>
                 </li>
@@ -4994,7 +4995,7 @@ function OverviewAiAlertsAside({
               <p>{a.detail}</p>
               <span className="client-alert-when">{a.when}</span>
             </div>
-            <button type="button" className="client-alert-ack" onClick={() => onAcknowledge(a.id)}>
+            <button type="button" className="client-alert-ack" hidden={!onAcknowledge} disabled={!onAcknowledge} onClick={() => onAcknowledge(a.id)}>
               Ack
             </button>
           </li>
@@ -5162,11 +5163,16 @@ export default function ClientDashboard({ user, onSignOut, canEdit, refreshAcces
     Boolean(matchPath({ path: 'plant', end: true }, pathnameForMatch))
   const plantId = new URLSearchParams(location.search).get('plant')
   const plant = LOCO_MANUFACTURING_PLANTS.find(p => p.id === plantId) || LOCO_MANUFACTURING_PLANTS[0]
-  const fileToken = loco ? getToken() : null
-  const filesEnabled = canEditLoco(user, Boolean(fileToken) && !isDemoDashboardToken(fileToken))
-  const fileRoute = loco && matchPath('/files/:scope?', pathnameForMatch)
+  const managed = managedWorkspace(user.slug)
+  const fileToken = managed ? getToken() : null
+  const filesEnabled = canEditWorkspace(user, Boolean(fileToken) && !isDemoDashboardToken(fileToken))
+  const fileRoute = managed && matchPath('/files/:scope?', pathnameForMatch)
   const fileScope = fileRoute?.params?.scope
-  const validScope = fileScope === 'shared' || LOCO_MANUFACTURING_PLANTS.some(p => p.id === fileScope)
+  const folders = companyFolders(user.slug)
+  const validScope = folders.some(f => f.id === fileScope)
+  const locationScope = locoPlantPageActive ? plant.id :
+    user.slug === 'harland' ? routeBuildingUnitSlug : routeAvioraPropertyId
+  const entryScope = folders.some(f => f.id === locationScope) ? locationScope : 'shared'
   const navItemsForPreset = useMemo(
     () => NAV_ITEMS.filter((item) => {
       if (loco && (item.id === 'users' || item.id === 'maintenance')) return false
@@ -5207,7 +5213,7 @@ export default function ClientDashboard({ user, onSignOut, canEdit, refreshAcces
   }, [loco])
 
   useEffect(() => {
-    if (loco || isDemoDashboardToken(getToken())) return undefined
+    if (managed || isDemoDashboardToken(getToken())) return undefined
     let cancelled = false
     const alerts = getDashboardContext(presetKey).alerts
     pushDashboardAlertsToOdoo(alerts, { tenant: presetKey, ackedIds, site: 'US HQ' })
@@ -5222,7 +5228,7 @@ export default function ClientDashboard({ user, onSignOut, canEdit, refreshAcces
     return () => {
       cancelled = true
     }
-  }, [presetKey, ackedIds, loco])
+  }, [presetKey, ackedIds, managed])
 
   const myHenryRecommendations = buildMyHenryRecommendations(user?.onboarding)
   const tenantLockup = ctx.clientBrand?.mode === 'tenant-lockup' ? ctx.clientBrand : null
@@ -5303,7 +5309,7 @@ export default function ClientDashboard({ user, onSignOut, canEdit, refreshAcces
   const acknowledgeAlert = (id) => {
     if (!canEdit) return
     setAckedIds((prev) => new Set([...prev, id]))
-    setToast(loco ? 'Alert acknowledged in this view only.' : 'Alert acknowledged — status updated in Odoo HENRY Events.')
+    setToast(managed ? 'Alert acknowledged in this view only.' : 'Alert acknowledged — status updated in Odoo HENRY Events.')
   }
 
   const togglePriority = (id) => {
@@ -5563,12 +5569,12 @@ export default function ClientDashboard({ user, onSignOut, canEdit, refreshAcces
         </button>
       </header>
 
-      {loco || ctx.dashboardTemplate ||
+      {managed || ctx.dashboardTemplate ||
         (user.planId && SUBSCRIPTION_PLAN_LABEL[user.planId]) ||
         activeProductTitles.length ? (
         <div className="client-meta-strip" role="status">
           {filesEnabled && (
-            <Link className="lf-entry" to={fileRoute ? '/' : '/files/' + (locoPlantPageActive ? plant.id : 'shared')}>
+            <Link className="lf-entry" to={fileRoute ? '/' : '/files/' + entryScope}>
               {fileRoute ? '← Overview' : (
                 <><svg width="17" height="17" fill="none" stroke="currentColor" strokeWidth="1.8" viewBox="0 0 24 24" aria-hidden="true">
                   <path d="M3 7V5a1 1 0 0 1 1-1h5l3 3h8a1 1 0 0 1 1 1v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7Zm0 3h18"/>
@@ -5576,7 +5582,7 @@ export default function ClientDashboard({ user, onSignOut, canEdit, refreshAcces
               )}
             </Link>
           )}
-          {loco ? (
+          {managed ? (
             <div className="client-plan-pill">
               <span className="client-product-strip-label">Access</span>
               <span className={canEdit ? 'loco-access loco-access--admin' : 'loco-access'}>{accessLabel}</span>
@@ -5716,7 +5722,7 @@ export default function ClientDashboard({ user, onSignOut, canEdit, refreshAcces
                         visibleAlerts={visibleAlerts}
                         alertFilter={alertFilter}
                         onFilterChange={setAlertFilter}
-                        onAcknowledge={acknowledgeAlert}
+                        onAcknowledge={canEdit ? acknowledgeAlert : null}
                         ackedIds={ackedIds}
                         onViewAllAlerts={() => setTab('alerts')}
                       />
@@ -5747,7 +5753,7 @@ export default function ClientDashboard({ user, onSignOut, canEdit, refreshAcces
                       visibleAlerts={visibleAlerts}
                       alertFilter={alertFilter}
                       onFilterChange={setAlertFilter}
-                      onAcknowledge={acknowledgeAlert}
+                      onAcknowledge={canEdit ? acknowledgeAlert : null}
                       ackedIds={ackedIds}
                       onViewAllAlerts={() => setTab('alerts')}
                     />
@@ -6211,7 +6217,7 @@ export default function ClientDashboard({ user, onSignOut, canEdit, refreshAcces
                         </div>
                         {canEdit ? (
                           <button type="button" className="client-alert-ack" onClick={() => acknowledgeAlert(a.id)}>
-                            {loco ? 'Acknowledge locally' : 'Acknowledge'}
+                            {managed ? 'Acknowledge locally' : 'Acknowledge'}
                           </button>
                         ) : null}
                       </li>
@@ -6394,7 +6400,7 @@ export default function ClientDashboard({ user, onSignOut, canEdit, refreshAcces
                     </div>
                   </div>
                   <dl className="client-account-dl">
-                    {loco ? (
+                    {managed ? (
                       <div className="client-account-row">
                         <dt>Access</dt>
                         <dd>{accessLabel}</dd>
