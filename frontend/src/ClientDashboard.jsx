@@ -3940,13 +3940,14 @@ function BuildingSitePageView({
   const b = site?.building
   if (!b) return null
   const activeZone = zoneId ? b.zones.find((z) => z.id === zoneId) : null
+  const floorPlanOnly = !activeZone && resolveDashboardPresetKey(user) === 'harland'
   const panelCopy = b.footerBlurb?.[panelTab] ?? '—'
   const localLine = formatSiteLocalTime(now, site.timeZone)
 
   return (
     <div className="client-building-page-root">
       <div
-        className="client-building-dialog client-building-dialog--route-page"
+        className={`client-building-dialog client-building-dialog--route-page${floorPlanOnly ? ' client-building-dialog--floor-only' : ''}`}
         role="region"
         aria-labelledby="client-building-title"
         aria-describedby={b.omitTopbarLocal ? undefined : 'client-building-local'}
@@ -4126,7 +4127,7 @@ function BuildingSitePageView({
           </>
         )}
 
-        {!(activeZone && activeZone.machinery.unitPanel) ? (
+        {!floorPlanOnly && !activeZone?.machinery.unitPanel ? (
           <div className="client-building-footer-panel">
             <div className="client-building-tablist" role="tablist" aria-label="Building summary">
               {BUILDING_FOOTER_TABS.map((t) => (
@@ -5155,6 +5156,9 @@ export default function ClientDashboard({ user, onSignOut, canEdit, refreshAcces
 
   const presetKey = resolveDashboardPresetKey(user)
   const loco = presetKey === 'loco'
+  const harland = presetKey === 'harland'
+  const aviora = presetKey === 'aviora'
+  const compactHeader = loco || harland || aviora
   const accessLabel = user.role === 'ADMIN'
     ? (canEdit ? 'Admin' : 'Checking access…')
     : (user.role === 'USER' ? 'User · Read only' : 'Preview · Read only')
@@ -5358,6 +5362,25 @@ export default function ClientDashboard({ user, onSignOut, canEdit, refreshAcces
     })
   }, [searchQ, workspaceSites])
 
+  const sitesSection = (
+    <FootprintSitesSection
+      workspaceSites={workspaceSites}
+      filteredGlobalSites={filteredGlobalSites}
+      company={user.company}
+      footprintBlurb={footprintBlurb}
+      searchQ={searchQ}
+      nowTick={nowTick}
+      onOpenBuilding={openBuilding}
+      hideSnapshotBranding={presetKey === 'aviora'}
+      footprintLayout={harland ? 'harland' : 'classic'}
+      onOpenAvioraProperty={
+        presetKey === 'aviora'
+          ? (propertyId) => navigate(`/property/${encodeURIComponent(propertyId)}`)
+          : undefined
+      }
+    />
+  )
+
   const runWorkspaceSearch = () => {
     const raw = searchQ.trim()
     const q = raw.toLowerCase()
@@ -5480,7 +5503,7 @@ export default function ClientDashboard({ user, onSignOut, canEdit, refreshAcces
             </>
           )}
         </div>
-        {!loco ? (
+        {!compactHeader ? (
           <div className="client-topbar-search" role="search">
             <label htmlFor="ws-search" className="client-sr-only">
               Search workspace
@@ -5510,7 +5533,7 @@ export default function ClientDashboard({ user, onSignOut, canEdit, refreshAcces
             {clockLine}
           </time>
         </div>
-        {!loco ? (
+        {!compactHeader ? (
           <div className="client-notif-wrap" ref={notifWrapRef}>
             <button
               type="button"
@@ -5601,13 +5624,13 @@ export default function ClientDashboard({ user, onSignOut, canEdit, refreshAcces
               <span className="client-template-sub">{ctx.dashboardTemplate.sub}</span>
             </div>
           ) : null}
-          {!loco && user.planId && SUBSCRIPTION_PLAN_LABEL[user.planId] ? (
+          {!compactHeader && user.planId && SUBSCRIPTION_PLAN_LABEL[user.planId] ? (
             <div className="client-plan-pill">
               <span className="client-product-strip-label">Plan</span>
               <span className="client-plan-value">{SUBSCRIPTION_PLAN_LABEL[user.planId]}</span>
             </div>
           ) : null}
-          {!loco && activeProductTitles.length ? (
+          {!compactHeader && activeProductTitles.length ? (
             <div className="client-product-strip-inner">
               <span className="client-product-strip-label">Active products</span>
               <ul className="client-product-strip-list">
@@ -5679,6 +5702,19 @@ export default function ClientDashboard({ user, onSignOut, canEdit, refreshAcces
               companyName={ctx.portfolioCompanyName || user.company}
               nowTick={nowTick}
             />
+          ) : harland && effectiveTab === 'dashboard' ? (
+            <>
+              {mainHeader}
+              {sitesSection}
+            </>
+          ) : aviora && effectiveTab === 'dashboard' ? (
+            <>
+              {mainHeader}
+              <AvioraConstructionPortfolio
+                companyName={ctx.portfolioCompanyName || user.company}
+                nowTick={nowTick}
+              />
+            </>
           ) : loco && (effectiveTab === 'dashboard' || effectiveTab === 'locations') ? (
             <>
               {mainHeader}
@@ -5692,12 +5728,7 @@ export default function ClientDashboard({ user, onSignOut, canEdit, refreshAcces
               {effectiveTab === 'safety' && presetKey === 'aviora' ? null : mainHeader}
 
               {effectiveTab === 'dashboard' || effectiveTab === 'locations' ? (
-                effectiveTab === 'dashboard' && presetKey === 'aviora' ? (
-                  <AvioraConstructionPortfolio
-                    companyName={ctx.portfolioCompanyName || user.company}
-                    nowTick={nowTick}
-                  />
-                ) : effectiveTab === 'dashboard' && useHenry1InsetAiAlerts && workspaceSites.length === 1 ? (
+                effectiveTab === 'dashboard' && useHenry1InsetAiAlerts && workspaceSites.length === 1 ? (
                   <FootprintSitesSection
                     workspaceSites={workspaceSites}
                     filteredGlobalSites={filteredGlobalSites}
@@ -5730,22 +5761,7 @@ export default function ClientDashboard({ user, onSignOut, canEdit, refreshAcces
                   />
                 ) : effectiveTab === 'dashboard' ? (
                   <div className="client-sites-ribbon-wrap">
-                    <FootprintSitesSection
-                      workspaceSites={workspaceSites}
-                      filteredGlobalSites={filteredGlobalSites}
-                      company={user.company}
-                      footprintBlurb={footprintBlurb}
-                      searchQ={searchQ}
-                      nowTick={nowTick}
-                      onOpenBuilding={openBuilding}
-                      hideSnapshotBranding={presetKey === 'aviora'}
-                      footprintLayout={presetKey === 'harland' ? 'harland' : 'classic'}
-                      onOpenAvioraProperty={
-                        presetKey === 'aviora'
-                          ? (propertyId) => navigate(`/property/${encodeURIComponent(propertyId)}`)
-                          : undefined
-                      }
-                    />
+                    {sitesSection}
                     {/* Full-width AI alerts below footprint; Henry1 uses inset alerts inside purple band */}
                     <OverviewAiAlertsAside
                       variant="ribbon"
@@ -5759,22 +5775,7 @@ export default function ClientDashboard({ user, onSignOut, canEdit, refreshAcces
                     />
                   </div>
                 ) : (
-                  <FootprintSitesSection
-                    workspaceSites={workspaceSites}
-                    filteredGlobalSites={filteredGlobalSites}
-                    company={user.company}
-                    footprintBlurb={footprintBlurb}
-                    searchQ={searchQ}
-                    nowTick={nowTick}
-                    onOpenBuilding={openBuilding}
-                    hideSnapshotBranding={presetKey === 'aviora'}
-                    footprintLayout={presetKey === 'harland' ? 'harland' : 'classic'}
-                    onOpenAvioraProperty={
-                      presetKey === 'aviora'
-                        ? (propertyId) => navigate(`/property/${encodeURIComponent(propertyId)}`)
-                        : undefined
-                    }
-                  />
+                  sitesSection
                 )
               ) : null}
 
