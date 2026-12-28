@@ -6311,6 +6311,11 @@ a.btn-dark {
   flex: 1;
 }
 
+.client-building-dialog--floor-only {
+  flex: none;
+  min-height: 0;
+}
+
 .client-building-dialog--route-page:has(.client-bu-view) {
   min-height: min(88vh, 58rem);
 }
@@ -9479,7 +9484,7 @@ a.btn-dark {
   color: #64748b;
 }
 
-/* Overview dashboard (Harland / Henry3 / Henry10 …): purple footprint full width, then AI alerts underneath.
+/* Overview dashboard (Henry3 / Henry10 …): purple footprint full width, then AI alerts underneath.
    Henry1 single-site dashboard skips this wrapper and keeps alerts inside the purple band. */
 .client-sites-ribbon-wrap {
   display: flex;
