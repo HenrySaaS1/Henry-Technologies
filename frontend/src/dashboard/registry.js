@@ -197,12 +197,12 @@ const PRESET_OVERRIDES = {
 };
 
 /**
- * Loco requires its exact workspace slug. For other workspaces the stored API `dashboardPreset` wins when valid; else legacy inference (slug, demo emails, Harland).
+ * Managed dashboards require their exact workspace slug. For other workspaces the stored API `dashboardPreset` wins when valid; else legacy inference (slug, demo emails, Harland).
  * @returns {'' | 'henry1' | 'henry3' | 'henry10' | 'harland' | 'aviora' | 'loco'}
  */
 export function resolveDashboardPresetKey(user) {
   if (!user || typeof user !== "object") return "";
-  if (user.slug === "loco") return "loco";
+  if (["loco","harland","aviora"].includes(user.slug)) return user.slug;
   const raw =
     typeof user.dashboardPreset === "string"
       ? user.dashboardPreset.trim().toLowerCase()

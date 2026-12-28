@@ -3,15 +3,16 @@ import { ManagedIdentityCredential } from '@azure/identity'
 import { createHash } from 'node:crypto'
 import { fileInfo, maxBytes } from './locoFileTypes.js'
 
-const containerName = 'loco-files'
+import { managed, validScope } from './workspaceAccess.js'
 export const validId = /^[0-9a-f]{64}$/
-export const folders = Object.freeze(['shared', 'northline', 'greenbelt', 'riverport'])
 export const fileId = (scope, name) => createHash('sha256')
   .update(scope + '/' + name.toLowerCase().normalize('NFC')).digest('hex')
 const encode = text => Buffer.from(text).toString('base64url')
 const decode = text => Buffer.from(text, 'base64url').toString('utf8')
 
-export function storageClient(env = process.env) {
+export function storageClient(env = process.env, slug = 'loco') {
+  if (!managed(slug)) throw new Error('Invalid file workspace')
+  const containerName = slug + '-files'
   // Never select an emulator implicitly or reuse CV credentials.
   if (env.LOCO_FILES_MODE === 'azurite' && ['development','test',undefined].includes(env.NODE_ENV) && !env.WEBSITE_SITE_NAME) {
     return BlobServiceClient.fromConnectionString('UseDevelopmentStorage=true', {
@@ -38,7 +39,7 @@ function describe(scope, id, props) {
 }
 
 export function workspaceStore(container, slug, scope) {
-  if (slug !== 'loco' || !folders.includes(scope)) throw new Error('Unknown file workspace')
+  if (!validScope(slug, scope)) throw new Error('Unknown file workspace')
   const prefix = slug + '/v1/' + scope + '/'
   function blob(id) {
     if (!validId.test(id)) throw new Error('Invalid file ID')

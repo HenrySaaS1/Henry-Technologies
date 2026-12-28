@@ -11,17 +11,20 @@ const errors = {
   FILE_RATE_LIMIT: 'File service is busy. Please try again shortly.',
   FILES_NOT_CONFIGURED: 'Storage has not been connected. Contact HENRY.',
   FILES_UNAVAILABLE: 'Storage is unavailable. Try refreshing this folder in a moment.',
+  AVIORA_ADMIN_REQUIRED: 'Only Aviora admins can access files.',
+  HARLAND_ADMIN_REQUIRED: 'Only Harland admins can access files.',
   LOCO_ADMIN_REQUIRED: 'Only Loco admins can access files.',
 }
 
 // Send binary bodies exactly once. Never retry a mutation against a fallback host.
-export async function fileRequest(scope, { method='GET', file, upload, cursor, signal, token }) {
+export async function fileRequest(scope, { method='GET', file, upload, cursor, signal, token, slug }) {
+  if (!['loco','harland','aviora'].includes(slug)) throw new Error('Invalid workspace')
   if (!token || isDemoDashboardToken(token) || token !== getToken()) {
     throw new ApiError('Sign in again to access files.', {status:401})
   }
-  const path = '/api/loco/files/' + encodeURIComponent(scope) +
+  const path = '/api/' + slug + '/files/' + encodeURIComponent(scope) +
     (file ? '/' + encodeURIComponent(file.id) : '') + (cursor ? '?cursor=' + encodeURIComponent(cursor) : '')
-  const headers = { Authorization: 'Bearer ' + token, 'X-Tenant-Slug':'loco' }
+  const headers = { Authorization: 'Bearer ' + token, 'X-Tenant-Slug':slug }
   if (file) headers['If-Match'] = file.etag
   if (upload) {
     headers['Content-Type'] = 'application/octet-stream'

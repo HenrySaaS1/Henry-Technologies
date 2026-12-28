@@ -1,12 +1,11 @@
 import { useEffect, useState, useRef, useCallback } from 'react'
 import { Link } from 'react-router-dom'
 import { ApiError, getToken } from '../apiClient.js'
-import { LOCO_MANUFACTURING_PLANTS } from './locoManufacturingData.js'
+import { companyFolders } from './companyFolders.js'
 import { fileRequest } from './locoFileClient.js'
 import { accept, canPreview, validateSelection } from './locoFileTypes.js'
 import './LocoFiles.css'
 
-const folders = [{id:'shared', name:'Shared'}, ...LOCO_MANUFACTURING_PLANTS]
 const size = n => n < 1024 ? n + ' B' : n < 1048576 ? Math.ceil(n / 1024) + ' KB' : (n / 1048576).toFixed(1) + ' MB'
 const date = new Intl.DateTimeFormat(undefined, {dateStyle:'medium', timeStyle:'short'})
 
@@ -70,6 +69,7 @@ function FileDialog({ action, folder, close, confirm, busy, canEdit }) {
 }
 
 export default function LocoFiles({ scope, user, canEdit, refreshAccess, onSignOut }) {
+  const folders = companyFolders(user.slug)
   const folder = folders.find(f => f.id === scope)
   const [token] = useState(getToken)
   const [files, setFiles] = useState([])
@@ -88,7 +88,7 @@ export default function LocoFiles({ scope, user, canEdit, refreshAccess, onSignO
     setError('')
     setNotice('')
     const call = async options => {
-      const result = await fileRequest(scope, {...options, token, signal:ctrl.signal})
+      const result = await fileRequest(scope, {...options, token, slug:user.slug, signal:ctrl.signal})
       if (ctrl.signal.aborted || token !== getToken()) throw new Error('Session changed')
       return result
     }
@@ -109,7 +109,7 @@ export default function LocoFiles({ scope, user, canEdit, refreshAccess, onSignO
         setBusy('')
       }
     }
-  }, [scope, token, onSignOut, refreshAccess])
+  }, [scope, token, onSignOut, refreshAccess, user.slug])
 
   const load = useCallback(() => request(async call => {
     const items = []
@@ -161,9 +161,9 @@ export default function LocoFiles({ scope, user, canEdit, refreshAccess, onSignO
   const visible = files.filter(f => f.name.toLowerCase().includes(search.toLowerCase().trim()))
     .sort((a,b) => b.updatedAt.localeCompare(a.updatedAt) || a.name.localeCompare(b.name))
   return (
-    <section className="loco-files" aria-label="Loco files">
+    <section className="loco-files" aria-label={user.slug === 'loco' ? 'Loco files' : 'Company files'}>
       <div className="lf-head">
-        <div><h1>Files</h1><p>Only Loco admins can access shared files and plant folders.</p></div>
+        <div><h1>Files</h1><p>{user.slug === 'loco' ? 'Only Loco admins can access shared files and plant folders.' : `Only admins at ${user.company} can access these files.`}</p></div>
         {admin && <button className="lf-primary" disabled={!canEdit || !!busy} onClick={() => setAction({mode:'Upload'})}>+ Upload file</button>}
       </div>
       <nav aria-label="File folders" className="lf-folders">

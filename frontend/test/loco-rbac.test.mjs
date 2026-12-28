@@ -27,7 +27,7 @@ test('company, email and dashboard preset cannot grant the Loco role to another 
     assert.equal(mapUserFromApi(other, 'loco'), null)
     assert.equal(canEditLoco(other, true), false)
     const ordinary = mapUserFromApi(other)
-    assert.equal(Object.hasOwn(ordinary, 'role'), false)
+    assert.equal(Object.hasOwn(ordinary, 'role'), ['aviora','harland'].includes(slug))
     assert.equal(needsWorkspaceSetup(ordinary), true)
   }
 })

@@ -2,7 +2,8 @@ import express from "express";
 import { locoFileRouter } from "./lib/locoFiles.js";
 import cors from "cors";
 import "dotenv/config";
-import { locoProfile, sessionMatches, requireLocoAdmin } from "./lib/locoAccess.js";
+import { workspaceProfile, managed, requireWorkspaceAdmin } from "./lib/workspaceAccess.js";
+import { sessionMatches } from "./lib/locoAccess.js";
 import bcrypt from "bcryptjs";
 import nodemailer from "nodemailer";
 import { Prisma } from "@prisma/client";
@@ -226,7 +227,7 @@ function userToClient(u) {
     email: u.email,
     company: u.company,
     slug: u.slug,
-    ...locoProfile(u),
+    ...workspaceProfile(u),
     dashboardPreset,
     products,
     planId: u.planId,
@@ -374,14 +375,14 @@ app.get("/api/integrations/odoo/status", (_req, res) => {
 });
 
 // Odoo reads and syncs use one shared integration with no company filter.
-// Keep this outside the Loco pilot until those operations are tenant-scoped.
+// Keep managed workspaces outside this integration until those operations are tenant-scoped.
 function allowOdooIntegration(req, res, next) {
   if (process.env.NODE_ENV !== "production" && !req.headers.authorization && !req.tenantSlug) {
     return next(); // Existing local preview.
   }
   return loadAccount(req, res, () => {
-    if (req.account.slug === "loco") {
-      return res.status(403).json({ ok: false, code: "LOCO_INTEGRATION_DISABLED" });
+    if (managed(req.account.slug)) {
+      return res.status(403).json({ ok: false, code: req.account.slug.toUpperCase() + "_INTEGRATION_DISABLED" });
     }
     return next();
   });
@@ -558,11 +559,13 @@ app.post("/api/auth/register", async (req, res) => {
       if (p && VALID_DASHBOARD_PRESETS.has(p)) slug = p;
     }
     // Check the resolved workspace too, including sign-ups without a tenant header.
-    if (slug === "loco" || normalizeDashboardPreset(presetResolved) === "loco" ||
-        normalizeDashboardPreset(requestedPreset) === "loco") {
+    if (managed(slug) || managed(normalizeDashboardPreset(presetResolved)) ||
+        managed(normalizeDashboardPreset(requestedPreset)) ||
+        ["admin@aviora.com","admin@harlandmedical.com","admin@locomanufacturing.com",
+         "landerson@aviora.com","landerson@harlandmedical.com","landerson@locomanufacturing.com"].includes(emailNorm)) {
       return res.status(403).json({
-        ok: false, code: "LOCO_MANAGED_ACCOUNTS",
-        message: "Contact HENRY for a Loco account.",
+        ok: false, code: slug === "loco" ? "LOCO_MANAGED_ACCOUNTS" : "MANAGED_ACCOUNTS",
+        message: "Contact HENRY for a company account.",
       });
     }
     const user = await prisma.user.create({
@@ -885,11 +888,13 @@ async function loadAccount(req, res, next) {
 }
 
 function checkWorkspaceWrite(req, res, next) {
-  if (req.account.slug === "loco") return requireLocoAdmin(req, res, next);
+  if (managed(req.account.slug)) return requireWorkspaceAdmin(req.account.slug)(req, res, next);
   return next(); // Preserve the original policy for other companies.
 }
 
-app.use("/api/loco/files", locoFileRouter({ loadAccount }));
+for (const slug of ["loco","aviora","harland"]) {
+  app.use("/api/" + slug + "/files", locoFileRouter({ loadAccount, slug }));
+}
 
 app.get("/api/auth/me", loadAccount, (req, res) => {
   res.json({ ok: true, user: userToClient(req.account) });
@@ -944,7 +949,7 @@ app.put("/api/client/onboarding", loadAccount, checkWorkspaceWrite, async (req, 
     const next = await prisma.user.update({
       where: {
         id: user.id, slug: user.slug,
-        ...(user.slug === "loco" ? { role: "ADMIN" } : {}),
+        ...(managed(user.slug) ? { role: "ADMIN" } : {}),
       },
       data: update,
     });

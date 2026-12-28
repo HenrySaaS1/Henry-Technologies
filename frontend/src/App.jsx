@@ -20,7 +20,7 @@ import RequestDemoSection from './components/RequestDemoSection.jsx'
 import RequestDemoIntroSection from './components/RequestDemoIntroSection.jsx'
 
 import { DEFAULT_PRODUCT_IDS } from './productCatalog.js'
-import { mapUserFromApi, needsWorkspaceSetup } from './mapUserFromApi.js'
+import { mapUserFromApi, managedWorkspace, needsWorkspaceSetup } from './mapUserFromApi.js'
 import { useLocoAccess } from './useLocoAccess.js'
 import { AUTH_BYPASS, bypassDemoUser } from './authBypass.js'
 import {
@@ -369,7 +369,7 @@ function App() {
   const [currentUser, setCurrentUser] = useState(() => (AUTH_BYPASS ? bypassDemoUser() : null))
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
   const tenantSlug = getTenantSlug()
-  const locoTenant = tenantSlug === 'loco'
+  const managedTenant = managedWorkspace(tenantSlug)
   const needsSetup = needsWorkspaceSetup(currentUser)
   const { canEdit, refreshAccess } = useLocoAccess(currentUser, setCurrentUser)
   const tenantLabel =
@@ -377,7 +377,7 @@ function App() {
       ? 'Harland Medical Systems'
       : tenantSlug === 'aviora'
         ? 'Aviora Construction'
-        : locoTenant ? 'Loco Manufacturing Inc.' : null
+        : tenantSlug === 'loco' ? 'Loco Manufacturing Inc.' : null
 
   useLayoutEffect(() => {
     if (!isProductsPage || typeof window === 'undefined') return undefined
@@ -458,7 +458,7 @@ function App() {
 
         if (isDemoDashboardToken(tokenSnapshot)) {
           const preview = dashboardDemoUser(readPersistedDemoPresetKey())
-          if (!locoTenant || preview.slug === 'loco') setCurrentUser(preview)
+          if (!managedTenant || preview.slug === tenantSlug) setCurrentUser(preview)
           return
         }
 
@@ -477,7 +477,7 @@ function App() {
       })()
 
     return () => ac.abort()
-  }, [locoTenant, tenantSlug])
+  }, [managedTenant, tenantSlug])
 
   /**
    * After sign-in, normalize the apex URL to the tenant dashboard or setup route.
@@ -493,7 +493,7 @@ function App() {
     const path = window.location.pathname.replace(/\/+$/, '') || '/'
     const allow = (p) => path === p || path.startsWith(`${p}/`)
     if (path === '/videos') return
-    if (currentUser.slug === 'loco') {
+    if (managedWorkspace(currentUser.slug)) {
       const base = clientDashboardBasename(currentUser)
       if (needsSetup && !isOnboardingPage && !isPublicSubpage && !isRobotTrainingTestPage && path !== '/test') {
         window.location.replace(base === '/' ? '/onboarding' : base + '/onboarding')
@@ -524,7 +524,7 @@ function App() {
   }, [currentUser, needsSetup, isOnboardingPage, isPublicSubpage, isRobotTrainingTestPage])
 
   useEffect(() => {
-    if (AUTH_BYPASS || currentUser?.slug === 'loco') return
+    if (AUTH_BYPASS || managedWorkspace(currentUser?.slug)) return
     if (!currentUser || currentUser.onboardingComplete) return
     if (typeof window === 'undefined') return
     const path = window.location.pathname
@@ -646,7 +646,7 @@ function App() {
   }
 
   const enterDashboardDemo = (preset) => {
-    if (!dashboardDemoShortcutsVisible() || (locoTenant && preset !== 'loco')) return
+    if (!dashboardDemoShortcutsVisible() || (managedTenant && preset !== tenantSlug)) return
     if (!activateDashboardDemo(preset)) return
     setCurrentUser(dashboardDemoUser(readPersistedDemoPresetKey()))
     closeSignupModal()
@@ -657,7 +657,7 @@ function App() {
     <div className="signup-dashboard-demos" role="group" aria-label="Demo workspaces">
       <p className="signup-dashboard-demos-intro">Browse previews without signing in — data is illustrative only.</p>
       <div className="signup-dashboard-demos-actions">
-        {DASHBOARD_DEMO_PRESETS_ORDER.filter(([key]) => !locoTenant || key === 'loco').map(([preset, label]) => (
+        {DASHBOARD_DEMO_PRESETS_ORDER.filter(([key]) => !managedTenant || key === tenantSlug).map(([preset, label]) => (
           <button key={preset} type="button" className="signup-demo-dash-btn" onClick={() => enterDashboardDemo(preset)}>
             {label}
           </button>
@@ -697,7 +697,7 @@ function App() {
   }
 
   const openAuthModal = (mode = 'signup', options = {}) => {
-    if (locoTenant) mode = 'signin'
+    if (managedTenant) mode = 'signin'
     setAuthMode(mode)
     setSignupStatus('')
     setSignupStep(0)
@@ -762,11 +762,11 @@ function App() {
     params.delete('auth')
     const next = `${window.location.pathname}${params.toString() ? `?${params.toString()}` : ''}${window.location.hash || ''}`
     window.history.replaceState({}, '', next || '/')
-  }, [isPublicSubpage, locoTenant])
+  }, [isPublicSubpage, managedTenant])
 
   const submitSignup = async (event) => {
     event.preventDefault()
-    if (locoTenant) return
+    if (managedTenant) return
     setSignupStatus('')
     if (signupStep === 0) {
       if (
@@ -886,7 +886,7 @@ function App() {
         token: null,
       })
       const u = mapUserFromApi(data.user)
-      if (!u || u.slug === 'loco') {
+      if (!u || managedWorkspace(u.slug)) {
         setSignupStatus('Account created but profile could not be loaded. Try Sign In.')
         setAuthMode('signin')
         return
@@ -1031,7 +1031,7 @@ function App() {
           onComplete={(u) => {
             setCurrentUser(u)
             if (typeof window !== 'undefined') {
-              if (u.slug === 'loco') {
+              if (managedWorkspace(u.slug)) {
                 window.location.replace(clientDashboardBasename(u))
                 return
               }
@@ -1049,7 +1049,7 @@ function App() {
     )
   }
 
-  if (needsSetup && !(currentUser.slug === 'loco' && isPublicSubpage)) {
+  if (needsSetup && !(managedWorkspace(currentUser.slug) && isPublicSubpage)) {
     return (
       <div className="page page--onboarding-wait" aria-live="polite">
         <p className="onboarding-wait-text">Opening workspace setup…</p>
@@ -1083,7 +1083,7 @@ function App() {
       <div className="page">
 
         <SiteHeader
-          allowSignup={!locoTenant}
+          allowSignup={!managedTenant}
           currentUser={currentUser}
           mobileMenuOpen={mobileMenuOpen}
           setMobileMenuOpen={setMobileMenuOpen}
@@ -1105,7 +1105,7 @@ function App() {
     return (
       <div className="page">
         <SiteHeader
-          allowSignup={!locoTenant}
+          allowSignup={!managedTenant}
           currentUser={currentUser}
           mobileMenuOpen={mobileMenuOpen}
           setMobileMenuOpen={setMobileMenuOpen}
@@ -1137,7 +1137,7 @@ function App() {
     return (
       <div className="page page-case-studies">
         <SiteHeader
-          allowSignup={!locoTenant}
+          allowSignup={!managedTenant}
           currentUser={currentUser}
           mobileMenuOpen={mobileMenuOpen}
           setMobileMenuOpen={setMobileMenuOpen}
@@ -1174,7 +1174,7 @@ function App() {
   return (
     <div className="page">
       <SiteHeader
-        allowSignup={!locoTenant}
+        allowSignup={!managedTenant}
         currentUser={currentUser}
         mobileMenuOpen={mobileMenuOpen}
         setMobileMenuOpen={setMobileMenuOpen}
@@ -1220,7 +1220,7 @@ function App() {
                 <div
                   className={`signup-glass${authMode === 'signin' ? ' signup-glass--signin' : ' signup-glass--signup'}`}
                 >
-                  {!locoTenant ? (
+                  {!managedTenant ? (
                     <div className="signup-auth-switch">
                       <button
                         type="button"
@@ -1822,8 +1822,8 @@ function App() {
                       <div className="signup-signin-badge">Secure sign in</div>
                       <h3 id="signin-title">Welcome Back</h3>
                       <p className="signup-glass-hint">
-                        {locoTenant
-                          ? 'Sign in with your HENRY-issued Loco account. Contact HENRY if you need access.'
+                        {managedTenant
+                          ? `Sign in with your HENRY-issued ${tenantSlug === 'loco' ? 'Loco' : tenantLabel} account. Contact HENRY if you need access.`
                           : 'Enter the same email and password you used when you created your HENRY account.'}
                       </p>
                       <form className="signup-form-new" onSubmit={submitSignIn}>
@@ -1889,7 +1889,7 @@ function App() {
                         <button type="submit" className="btn-start-monitoring">
                           Sign In
                         </button>
-                        {!locoTenant ? (
+                        {!managedTenant ? (
                           <>
                             <div className="signup-or">
                               <span>or</span>

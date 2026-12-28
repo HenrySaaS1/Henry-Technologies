@@ -186,6 +186,8 @@ export function clientDashboardBasename(user) {
   const host = typeof window !== "undefined" ? window.location.hostname : "";
   const onHarlandHost = tenantSlugFromHost(host) === "harland";
   const onAvioraHost = tenantSlugFromHost(host) === "aviora";
+  if (user?.slug === "harland") return onHarlandHost ? viteTrim || "/" : harlandApexDashboardPath();
+  if (user?.slug === "aviora") return onAvioraHost ? viteTrim || "/" : avioraApexDashboardPath();
   if (user?.slug === "loco") {
     return tenantSlugFromHost(host) === "loco" ? viteTrim || "/" : locoApexDashboardPath();
   }
@@ -213,15 +215,14 @@ export function clientDashboardBasename(user) {
 
 export function getTenantSlug() {
   if (typeof window === "undefined") return null;
-  // A query parameter must not override a dedicated Loco path or host.
+  // A query parameter must not override a dedicated company path or host.
   const fromPath = tenantSlugFromPathname(window.location.pathname);
   const host = window.location.hostname;
   const fromHost = tenantSlugFromHost(host);
-  if (fromPath === "loco" || fromHost === "loco") return "loco";
+  if (fromHost || fromPath) return fromHost || fromPath;
   const byQuery = new URLSearchParams(window.location.search).get("tenant");
   if (byQuery) return String(byQuery).trim().toLowerCase();
 
-  if (fromPath) return fromPath;
 
   const isLocal =
     host === "localhost" ||
@@ -236,7 +237,6 @@ export function getTenantSlug() {
 
   // Hostname beats build-time VITE_TENANT_SLUG so one SWA build works for goaskhenry.com (no tenant),
   // harland*.goaskhenry.com, and aviora*.goaskhenry.com without sending the wrong X-Tenant-Slug on apex.
-  if (fromHost) return fromHost;
 
   const fromEnv = String(import.meta.env.VITE_TENANT_SLUG || "")
     .trim()
