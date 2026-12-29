@@ -54,3 +54,21 @@ model AuthEvent {
   @@index([createdAt])
   @@index([email, createdAt])
 }
+
+// Only approval creates a User. Erase the redundant hash during that transaction.
+model Registration {
+  id             String    @id @default(cuid())
+  email          String    @unique
+  fullName       String
+  company        String
+  website        String?
+  phone          String?
+  interests      String
+  passwordHash   String?
+  createdAt      DateTime  @default(now())
+  notifiedAt     DateTime?
+  confirmationDueAt DateTime?
+  approvedAt     DateTime?
+  workspace      String?
+  activatedEmailAt DateTime?
+}
