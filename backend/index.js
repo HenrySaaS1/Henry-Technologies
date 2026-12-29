@@ -5,7 +5,9 @@ import "dotenv/config";
 import { workspaceProfile, managed, requireWorkspaceAdmin } from "./lib/workspaceAccess.js";
 import { sessionMatches } from "./lib/locoAccess.js";
 import bcrypt from "bcryptjs";
-import nodemailer from "nodemailer";
+import { mailTransport } from "./lib/mail.js";
+import { captchaConfig, protectAuth } from "./lib/turnstile.js";
+import { registrationHandler, pendingPasswordMatches } from "./lib/registrations.js";
 import { Prisma } from "@prisma/client";
 import { prisma } from "./lib/prisma.js";
 import {
@@ -15,12 +17,7 @@ import {
 } from "./lib/authTokens.js";
 import { assertProductionEnv } from "./lib/productionEnv.js";
 import { tenantSlugFromHost } from "./lib/tenantSlugFromHost.js";
-import {
-  inferDashboardPreset,
-  normalizeDashboardPreset,
-  resolveDashboardPresetForCreate,
-  VALID_DASHBOARD_PRESETS,
-} from "./lib/dashboardPreset.js";
+import { inferDashboardPreset } from "./lib/dashboardPreset.js";
 import {
   isOdooConfigured,
   listHenryEvents,
@@ -263,24 +260,6 @@ const contactNotificationRecipients = parseEmailList(
   ["info@goaskhenry.com"],
 );
 
-const smtpConfigured =
-  Boolean(process.env.SMTP_HOST) &&
-  Boolean(process.env.SMTP_PORT) &&
-  Boolean(process.env.SMTP_USER) &&
-  Boolean(process.env.SMTP_PASS);
-
-const mailTransport = smtpConfigured
-  ? nodemailer.createTransport({
-      host: process.env.SMTP_HOST,
-      port: Number(process.env.SMTP_PORT),
-      secure: String(process.env.SMTP_SECURE || "").toLowerCase() === "true",
-      auth: {
-        user: process.env.SMTP_USER,
-        pass: process.env.SMTP_PASS,
-      },
-    })
-  : null;
-
 async function sendContactNotification(payload) {
   if (!mailTransport || contactNotificationRecipients.length === 0) {
     return false;
@@ -458,212 +437,16 @@ app.get("/api/health/ready", async (_req, res) => {
   }
 });
 
-app.get("/api/auth/check-email", async (req, res) => {
-  const email = String(req.query.email || "")
-    .trim()
-    .toLowerCase();
-  if (!email || !email.includes("@")) {
-    return res.json({ available: true });
-  }
-  try {
-    const existing = await prisma.user.findUnique({ where: { email } });
-    res.json({ available: !existing });
-  } catch (err) {
-    // DB unreachable (e.g. local Postgres not running): don't block signup; register will surface errors.
-    console.error("[check-email]", err);
-    res.json({ available: true });
-  }
-});
+app.get("/api/auth/captcha", captchaConfig);
+app.post("/api/auth/register", ...protectAuth("register"), registrationHandler({ prisma, mailTransport, logAuthEvent }));
 
-app.post("/api/auth/register", async (req, res) => {
-  const {
-    email,
-    password,
-    company,
-    productIds,
-    planId,
-    dashboardPreset: requestedPreset,
-    onboardingData,
-    completeOnboarding,
-  } = req.body || {};
-  const emailNorm = String(email || "")
-    .trim()
-    .toLowerCase();
-  const companyName = String(company || "").trim();
-  const ids = Array.isArray(productIds)
-    ? productIds.filter((x) => typeof x === "string")
-    : [];
-  const tenantSlug = req.tenantSlug || null;
-
-  if (!emailNorm || !emailNorm.includes("@")) {
-    await logAuthEvent(req, {
-      eventType: "register",
-      email: emailNorm,
-      success: false,
-      message: "invalid_email",
-    });
-    return res
-      .status(400)
-      .json({ ok: false, message: "Valid email is required." });
-  }
-  if (!password || String(password).length < 8) {
-    await logAuthEvent(req, {
-      eventType: "register",
-      email: emailNorm,
-      success: false,
-      message: "weak_password",
-    });
-    return res
-      .status(400)
-      .json({ ok: false, message: "Password must be at least 8 characters." });
-  }
-  if (!companyName) {
-    await logAuthEvent(req, {
-      eventType: "register",
-      email: emailNorm,
-      success: false,
-      message: "missing_company",
-    });
-    return res
-      .status(400)
-      .json({ ok: false, message: "Organization name is required." });
-  }
-  if (ids.length === 0) {
-    await logAuthEvent(req, {
-      eventType: "register",
-      email: emailNorm,
-      success: false,
-      message: "missing_products",
-    });
-    return res
-      .status(400)
-      .json({ ok: false, message: "Select at least one product module." });
-  }
-
-  const plan =
-    planId && ["basic", "plus", "premium"].includes(planId) ? planId : null;
-
-  try {
-    const passwordHash = await bcrypt.hash(String(password), 10);
-    const slugGuess = tenantSlug || "generic";
-    const presetResolved = resolveDashboardPresetForCreate({
-      email: emailNorm,
-      slug: slugGuess,
-      company: companyName,
-      requestedPreset,
-    });
-    // Apex sign-up has no tenant: infer slug from workspace preset so login from `/aviora` (etc.) matches `user.slug`.
-    let slug = tenantSlug || "generic";
-    if (!tenantSlug) {
-      const p = normalizeDashboardPreset(presetResolved);
-      if (p && VALID_DASHBOARD_PRESETS.has(p)) slug = p;
-    }
-    // Check the resolved workspace too, including sign-ups without a tenant header.
-    if (managed(slug) || managed(normalizeDashboardPreset(presetResolved)) ||
-        managed(normalizeDashboardPreset(requestedPreset)) ||
-        ["admin@aviora.com","admin@harlandmedical.com","admin@locomanufacturing.com",
-         "landerson@aviora.com","landerson@harlandmedical.com","landerson@locomanufacturing.com"].includes(emailNorm)) {
-      return res.status(403).json({
-        ok: false, code: slug === "loco" ? "LOCO_MANAGED_ACCOUNTS" : "MANAGED_ACCOUNTS",
-        message: "Contact HENRY for a company account.",
-      });
-    }
-    const user = await prisma.user.create({
-      data: {
-        email: emailNorm,
-        passwordHash,
-        company: companyName,
-        slug,
-        dashboardPreset: presetResolved,
-        planId: plan,
-        productIds: JSON.stringify(ids),
-        onboardingData:
-          onboardingData &&
-          typeof onboardingData === "object" &&
-          !Array.isArray(onboardingData)
-            ? onboardingData
-            : null,
-        onboardingCompletedAt: completeOnboarding === true ? new Date() : null,
-      },
-    });
-    const token = signUserToken(user.id, user.slug);
-    await logAuthEvent(req, {
-      eventType: "register",
-      email: emailNorm,
-      success: true,
-      userId: user.id,
-      message: "registered",
-    });
-    res.status(201).json({
-      ok: true,
-      token,
-      user: userToClient(user),
-    });
-  } catch (e) {
-    if (e.code === "P2002") {
-      await logAuthEvent(req, {
-        eventType: "register",
-        email: emailNorm,
-        success: false,
-        message: "email_exists",
-      });
-      return res
-        .status(409)
-        .json({ ok: false, message: "This email is already registered." });
-    }
-    await logAuthEvent(req, {
-      eventType: "register",
-      email: emailNorm,
-      success: false,
-      message: "register_error",
-    });
-    const errMsg = e && typeof e.message === "string" ? e.message : String(e);
-    const looksLikePrismaDatasourceMismatch =
-      /the URL must start with the protocol|Error validating datasource|schema\.prisma:7|Validation Error Count:/i.test(
-        errMsg,
-      );
-    if (looksLikePrismaDatasourceMismatch) {
-      console.error(
-        "[register] Prisma client does not match DATABASE_URL:",
-        errMsg,
-      );
-      return res.status(503).json({
-        ok: false,
-        message:
-          "Database configuration mismatch. If .env uses SQLite (file:./dev.db), run: cd backend && npm run db:generate && npm run db:sqlite — then restart the API. If you use PostgreSQL, set DATABASE_URL to a postgresql:// URL and run: npm run db:generate && npx prisma migrate deploy",
-      });
-    }
-    const looksLikeMissingOnboardingColumn =
-      /onboardingData|onboardingCompletedAt|does not exist|Unknown column|no such column/i.test(
-        errMsg,
-      ) ||
-      (e && e.code === "P2021");
-    if (looksLikeMissingOnboardingColumn) {
-      console.error("[register] database schema is behind migrations:", errMsg);
-      return res.status(503).json({
-        ok: false,
-        message:
-          "Database is missing required tables or columns. On the server, run: npx prisma migrate deploy (in the backend folder) against DATABASE_URL, then try again.",
-      });
-    }
-    console.error("[register]", e);
-    const isProd = process.env.NODE_ENV === "production";
-    res.status(500).json({
-      ok: false,
-      message: isProd
-        ? "Registration failed. Please try again later or contact support."
-        : `Registration failed: ${errMsg}`,
-    });
-  }
-});
-
-app.post("/api/auth/login", async (req, res) => {
+app.post("/api/auth/login", ...protectAuth("login"), async (req, res) => {
   const { email, password } = req.body || {};
-  const emailNorm = String(email || "")
+  const emailNorm = (typeof email === "string" ? email : "")
     .trim()
     .toLowerCase();
   const tenantSlug = req.tenantSlug || null;
-  if (!emailNorm || !password) {
+  if (!emailNorm || typeof email !== "string" || emailNorm.length > 254 || typeof password !== "string" || !password) {
     await logAuthEvent(req, {
       eventType: "login",
       email: emailNorm,
@@ -678,6 +461,10 @@ app.post("/api/auth/login", async (req, res) => {
   try {
     const user = await prisma.user.findUnique({ where: { email: emailNorm } });
     if (!user) {
+      if (await pendingPasswordMatches(prisma, emailNorm, password)) {
+        return res.status(403).json({ ok: false, code: "PENDING_APPROVAL",
+          message: "Your registration is awaiting approval. We’ll email you when your account is ready." });
+      }
       await logAuthEvent(req, {
         eventType: "login",
         email: emailNorm,
@@ -700,7 +487,7 @@ app.post("/api/auth/login", async (req, res) => {
         ok: false,
         code: "tenant_mismatch",
         message:
-          "This account is not in the selected workspace. On localhost, remove VITE_TENANT_SLUG from frontend/.env and any ?tenant= in the URL, then try again.",
+          "This account belongs to a different workspace. Sign in from the HENRY home page.",
       });
     }
     const pwHash = user.passwordHash;

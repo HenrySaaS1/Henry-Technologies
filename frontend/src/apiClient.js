@@ -311,10 +311,13 @@ export async function apiJson(
   const primaryUrl = `${base}${path}`;
   const canTryProxy =
     typeof window !== "undefined" && String(path).startsWith("/");
+  // A CAPTCHA token is single-use. Never replay an authentication POST.
+  const singleUse = method === "POST" && ["/api/auth/login", "/api/auth/register"].includes(path);
   let primary;
   try {
     primary = await requestJson(primaryUrl, { method, headers, body, signal });
   } catch {
+    if (singleUse) throw new Error("Could not connect. Please verify again and retry.");
     // If direct API is down, try same-origin /api proxy once.
     if (base && canTryProxy) {
       try {
@@ -378,13 +381,13 @@ export async function apiJson(
   const { res, data } = primary;
 
   // Retry once with alternate endpoint for common proxy/backend mismatch statuses.
-  if (
+  if (!singleUse && (
     res.status === 404 ||
     res.status === 405 ||
     res.status === 502 ||
     res.status === 503 ||
     res.status === 504
-  ) {
+  )) {
     if (base && canTryProxy) {
       const retry = await requestJson(path, { method, headers, body, signal });
       if (retry.res.ok) return retry.data;
