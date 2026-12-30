@@ -1,4 +1,7 @@
 {
+  "routes": [
+    { "route": "/app-verify", "rewrite": "/app-verify.html" }
+  ],
   "navigationFallback": {
     "rewrite": "/index.html",
     "exclude": ["/assets/*", "/*.{css,js,png,jpg,jpeg,gif,svg,ico,webp,map,woff,woff2}"]
