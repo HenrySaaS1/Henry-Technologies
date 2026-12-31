@@ -59,7 +59,6 @@ function App() {
   const isOnboardingPage =
     typeof window !== 'undefined' && /\/onboarding\/?$/.test(window.location.pathname)
 
-  const [showSignup, setShowSignup] = useState(false)
   const [showCaseDemo, setShowCaseDemo] = useState(false)
   const [form, setForm] = useState({
     name: '',
@@ -69,11 +68,16 @@ function App() {
     notes: '',
   })
   const [status, setStatus] = useState('')
-  const [authMode, setAuthMode] = useState('signin')
   const [currentUser, setCurrentUser] = useState(() => (AUTH_BYPASS ? bypassDemoUser() : null))
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
   const tenantSlug = getTenantSlug()
   const managedTenant = managedWorkspace(tenantSlug)
+  const [authMode, setAuthMode] = useState(() => {
+    if (typeof window === 'undefined' || isPublicSubpage) return null
+    const mode = new URLSearchParams(window.location.search).get('auth')
+    if (mode !== 'signin' && mode !== 'signup') return null
+    return managedTenant ? 'signin' : mode
+  })
   const needsSetup = needsWorkspaceSetup(currentUser)
   const { canEdit, refreshAccess } = useLocoAccess(currentUser, setCurrentUser)
   useLayoutEffect(() => {
@@ -295,16 +299,11 @@ function App() {
   const openAuthFromAnyPage = (mode = 'signin') => {
     if (typeof window === 'undefined') return
     if (!isPublicSubpage) {
-      openAuthModal(mode)
+      setAuthMode(managedTenant ? 'signin' : mode)
       return
     }
     window.location.assign(`/?auth=${mode}`)
   }
-
-  const openAuthModal = useCallback((mode = 'signin') => {
-    setAuthMode(managedTenant ? 'signin' : mode)
-    setShowSignup(true)
-  }, [managedTenant])
 
   useEffect(() => {
     if (typeof window === 'undefined') return
@@ -312,11 +311,10 @@ function App() {
     const params = new URLSearchParams(window.location.search)
     const auth = params.get('auth')
     if (auth !== 'signin' && auth !== 'signup') return
-    openAuthModal(auth)
     params.delete('auth')
     const next = `${window.location.pathname}${params.toString() ? `?${params.toString()}` : ''}${window.location.hash || ''}`
     window.history.replaceState({}, '', next || '/')
-  }, [isPublicSubpage, openAuthModal])
+  }, [isPublicSubpage])
 
   useEffect(() => {
     if (typeof window === 'undefined') return
@@ -552,12 +550,12 @@ function App() {
         }
       />
 
-      {showSignup && (
+      {authMode && (
         <AuthDialog initialMode={authMode} tenant={tenantSlug} managed={managedTenant}
-          onClose={() => setShowSignup(false)}
+          onClose={() => setAuthMode(null)}
           onSignedIn={(user) => {
             setCurrentUser(user)
-            setShowSignup(false)
+            setAuthMode(null)
           }} />
       )}
 

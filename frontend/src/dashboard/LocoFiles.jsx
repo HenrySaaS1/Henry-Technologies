@@ -18,7 +18,8 @@ function FolderIcon() {
 function FileDialog({ action, folder, close, confirm, busy, canEdit }) {
   const ref = useRef(null)
   const [selection, setSelection] = useState(null)
-  const [url, setUrl] = useState('')
+  const previewRef = useRef(null)
+  const downloadRef = useRef(null)
   const { mode, file, blob } = action
   const preview = mode === 'Preview'
   const removing = mode === 'Delete'
@@ -29,20 +30,23 @@ function FileDialog({ action, folder, close, confirm, busy, canEdit }) {
     return () => dialog.close()
   }, [])
   useEffect(() => {
-    if (!blob) return
+    const media = previewRef.current
+    const download = downloadRef.current
+    if (!blob || !media || !download) return
     const source = URL.createObjectURL(blob)
-    setUrl(source)
+    media.src = source
+    download.href = source
     return () => URL.revokeObjectURL(source)
-  }, [blob])
+  }, [blob, file?.type, preview])
   return (
     <dialog className={'lf-dialog' + (preview ? ' lf-preview' : '')} ref={ref} aria-labelledby="lf-dialog-title"
       onCancel={event => { event.preventDefault(); if (!busy) close() }}>
       <h2 id="lf-dialog-title">{preview ? file.name : mode + ' file'}</h2>
       <p>{folder.name}</p>
       {preview ? (
-        url && (file.type === 'application/pdf'
-          ? <iframe title={file.name} src={url} />
-          : <img alt={file.name} src={url} />)
+        blob && (file.type === 'application/pdf'
+          ? <iframe title={file.name} ref={previewRef} />
+          : <img alt={file.name} ref={previewRef} />)
       ) : removing ? (
         <p>Delete <strong>{file.name}</strong> for everyone in this folder? You can’t undo this in the dashboard.</p>
       ) : (
@@ -58,7 +62,7 @@ function FileDialog({ action, folder, close, confirm, busy, canEdit }) {
       )}
       <div className="lf-actions">
         <button type="button" disabled={busy} onClick={close}>{preview ? 'Close' : 'Cancel'}</button>
-        {preview ? <a href={url} download={file.name}>Download</a> : (
+        {preview ? <a ref={downloadRef} download={file.name}>Download</a> : (
           <button type="button" className={removing ? 'lf-danger' : 'lf-primary'}
             disabled={!canEdit || busy || (!removing && (!selection || !!error))}
             onClick={() => confirm(selection)}>{busy ? 'Working…' : mode}</button>

@@ -7,7 +7,6 @@ export const videoSections = [
       { id: '4PSPmhL5PtI', title: 'Oil Leak Detected' },
       { id: 'yJA3EDCtPG0', title: 'Empty Safety Glasses Bin Detected' },
       { id: 'Y8EgIQTQhPQ', title: 'Eye Protection Issue Detection' },
-      { id: 'uhEdgBFVMD8', title: 'Unattended Package Detection' },
       { id: '7IBCnJFaYCE', title: 'HENRY SnapShot Detecting A Spill' },
       { id: 'qlMCgoeTSI8', title: 'Gas Leak Detected at 2:15 AM' },
     ],
@@ -16,9 +15,11 @@ export const videoSections = [
     id: 'security',
     title: 'Security',
     videos: [
-      { id: 'LZQCdOchdX8', title: 'Unusual Movement Detected After Hours' },
+      { id: 'lRixj95q3zs', title: 'Open Equipment Cabinet Detected' },
+      { id: 'g8VfJa43l8A', title: 'Unattended Package Detection' },
       { id: 'S77BNFNeRWg', title: 'Open Factory Window Detected After Hours' },
       { id: 'ZJF4i7wNki4', title: 'Open Factory Door Detected After Hours' },
+      { id: 'LZQCdOchdX8', title: 'Unusual Movement Detected After Hours' },
     ],
   },
   {
